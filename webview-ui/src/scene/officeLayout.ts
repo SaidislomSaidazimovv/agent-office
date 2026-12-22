@@ -390,6 +390,8 @@ export function furnitureRects(): Rect[] {
 
 /** FPV kamerasi chegarasi (perimetr devoridan 0.6 ichkarida). */
 export const FPV_BOUNDS = { x: BUILDING.W / 2 - 0.6, z: BUILDING.D / 2 - 0.6 } as const;
+/** FPV kamerasining boshlang'ich joyi (S9-0: test bu yerdan erkin yurish mumkinligini tekshiradi). */
+export const FPV_START = { x: 0, z: 5.5 } as const;
 
 export interface Seat {
   x: number;
