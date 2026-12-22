@@ -565,12 +565,15 @@ export default function Hud() {
         )}
       </div>
 
-      {/* Bo'sh holat */}
+      {/* Bo'sh holat — to'q karta ustida: ofis endi panelni to'ldiradi va matn
+          och pol ustiga tushib, o'qilmay qolardi. */}
       {order.length === 0 && (
         <div
           style={{
             position: "absolute", left: "50%", top: "58%", transform: "translate(-50%,-50%)",
-            textAlign: "center", maxWidth: 340,
+            textAlign: "center", maxWidth: 340, padding: "14px 18px", borderRadius: 12,
+            background: "rgba(16,20,27,0.82)", border: "1px solid rgba(255,255,255,0.12)",
+            boxShadow: "0 6px 20px rgba(0,0,0,0.35)", pointerEvents: "none",
           }}
         >
           <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>{t("empty.title")}</div>
