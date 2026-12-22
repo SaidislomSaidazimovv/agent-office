@@ -21,3 +21,26 @@ jobs:
         run: npm run build
       - name: Test
         run: npm test
+
+  # 3D perf check (draw calls vs scripts/perf-budget.json, +8% tolerance) in
+  # headless Chrome with software rendering — counts only, FPS is not measured.
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Install (extension)
+        run: npm ci
+      - name: Install (webview)
+        run: npm --prefix webview-ui ci
+      - name: Build
+        run: npm run build
+      - name: Install puppeteer-core (not saved to package.json)
+        run: npm i --no-save puppeteer-core@25.9.0
+      - name: 3D perf check
+        run: node scripts/perf-baseline.cjs --out perf-out --check
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
