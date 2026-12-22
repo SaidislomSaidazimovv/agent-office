@@ -1655,6 +1655,9 @@ test("sifat rejimi: tejamkor → past dpr + kamroq soya yangilanishi", () => {
   assert.ok(dprFor("low") < 1, "tejamkor rejimda piksel zichligi pasayadi");
   assert.ok(shadowEvery("low") > shadowEvery("high"), "tejamkor rejimda soya kamroq yangilanadi");
   assert.ok(shadowEvery("high") >= 60, "zaxira yangilanish — har freym/4 freym emas (asosiysi hodisaga bog'liq)");
+  // O'rta daraja — yuqori va tejamkor orasida (S8-8)
+  assert.ok(dprFor("low") < dprFor("medium") && dprFor("medium") < dprFor("high"), "o'rta: piksel zichligi oraliqda");
+  assert.ok(shadowEvery("high") < shadowEvery("medium") && shadowEvery("medium") < shadowEvery("low"), "o'rta: soya yangilanishi oraliqda");
 });
 test("ofis rejasi: xonalar qatorni bo'shliqsiz to'ldiradi, eshiklar xona ichida, devorlar eski qo'lda yozilgan to'siqlar bilan bir xil", () => {
   for (const side of ["top", "bottom"] as const) {

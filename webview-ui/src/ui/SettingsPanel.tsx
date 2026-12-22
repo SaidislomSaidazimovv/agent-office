@@ -161,7 +161,7 @@ export default function SettingsPanel() {
           {/* Unumdorlik */}
           <Section title={t("settings.groupPerf")} />
           <div style={{ display: "flex", gap: 5 }}>
-            {(["high", "low"] as const).map((q) => (
+            {(["high", "medium", "low"] as const).map((q) => (
               <button
                 key={q}
                 onClick={() => setQuality(q)}
@@ -172,7 +172,7 @@ export default function SettingsPanel() {
                   background: quality === q ? "rgba(94,155,255,0.24)" : "transparent", color: "#e8ecf2",
                 }}
               >
-                {q === "high" ? `✨ ${t("settings.qualityHigh")}` : `🍃 ${t("settings.qualityLow")}`}
+                {q === "high" ? `✨ ${t("settings.qualityHigh")}` : q === "medium" ? `⚖️ ${t("settings.qualityMedium")}` : `🍃 ${t("settings.qualityLow")}`}
               </button>
             ))}
           </div>

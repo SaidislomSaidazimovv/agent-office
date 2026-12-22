@@ -6,11 +6,11 @@ import { persist } from "zustand/middleware";
 // QOIDA: bu yerdagi har bir sozlama HAQIQATAN biror narsani o'zgartiradi —
 // bezak tugma yo'q. Qayerga ulanishi izohda ko'rsatilgan.
 
-export type Quality = "high" | "low";
+export type Quality = "high" | "medium" | "low";
 
 /** Sifat → piksel zichligi. Tejamkor: kamroq piksel = eng katta GPU yutug'i. */
 export function dprFor(q: Quality): number {
-  return q === "low" ? 0.7 : 1;
+  return q === "low" ? 0.7 : q === "medium" ? 0.85 : 1;
 }
 /** Sifat → soya xaritasining ZAXIRA yangilanishi (necha freymda bir). Asosiy
  *  yangilanish hodisaga bog'liq (sahnadagi statik narsa o'zgarganda —
@@ -18,7 +18,7 @@ export function dprFor(q: Quality): number {
  *  vaqti-vaqti bilan yangilab turadi. Avval har 4 freymda butun sahna soya
  *  o'tishida qayta chizilardi (~+50% draw call). */
 export function shadowEvery(q: Quality): number {
-  return q === "low" ? 240 : 120;
+  return q === "low" ? 240 : q === "medium" ? 180 : 120;
 }
 
 /** Soya xaritasini qayta chizishni talab qiladigan statik holat imzosi: har
