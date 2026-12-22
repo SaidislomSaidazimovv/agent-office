@@ -42,7 +42,7 @@ import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layo
 import { declutterLabels, LABEL_DIST, LABEL_ZOOM, labelVisible, needsAttention } from "../webview-ui/src/scene/labelVisibility.js";
 import { bindPosition, BONES, buildBones, buildHumanGeometry, humanGeometry } from "../webview-ui/src/scene/humanRig.js";
 import { ROLE_PRESETS } from "../webview-ui/src/scene/roles.js";
-import { buildingCorners, fitIsoView, projectIso, TARGET_Y, VIEW_INSETS } from "../webview-ui/src/scene/cameraFit.js";
+import { buildingCorners, clampTargetDelta, fitIsoView, groundStep, ISO_OFFSET, PAN_LIMIT, projectIso, TARGET_Y, VIEW_INSETS } from "../webview-ui/src/scene/cameraFit.js";
 import { EDGES, NODES, nearestNode, pathBetween } from "../webview-ui/src/scene/nav.js";
 import { blocked, setActiveSeats } from "../webview-ui/src/scene/collision.js";
 import { CLUTTER_TIERS, clutterLevel, MAX_CLUTTER } from "../webview-ui/src/scene/clutter.js";
@@ -2058,6 +2058,30 @@ test("cameraFit: tor panelda kichikroq zoom; bino markazi maydon o'rtasida", () 
   const cy = (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2;
   assert.ok(Math.abs(cx - w / 2) < 0.5, `gorizontal markaz ${cx}`);
   assert.ok(Math.abs(cy - (VIEW_INSETS.top + (h - VIEW_INSETS.bottom)) / 2) < 0.5, `vertikal markaz ${cy}`);
+});
+
+test("cameraFit: surishda nishon bino chegarasida to'xtaydi", () => {
+  const hx = 23 * PAN_LIMIT, hz = 16 * PAN_LIMIT;
+  const eq = (r: { dx: number; dz: number }, dx: number, dz: number, m: string) => assert.ok(Math.abs(r.dx - dx) < 1e-9 && Math.abs(r.dz - dz) < 1e-9, `${m}: ${r.dx}, ${r.dz}`);
+  eq(clampTargetDelta(0, 0), 0, 0, "ichida — siljimaydi");
+  eq(clampTargetDelta(-hx, hz), 0, 0, "aynan chegarada — siljimaydi");
+  eq(clampTargetDelta(30, 0), hx - 30, 0, "o'ngdan chiqdi — chegaraga qaytadi");
+  eq(clampTargetDelta(-40, -20), 40 - hx, 20 - hz, "burchakdan chiqdi — ikkala o'q");
+});
+
+test("cameraFit: surilgan nishon ko'rish yo'nalishi bo'ylab polga qaytadi, ekrandagi joyi o'zgarmaydi", () => {
+  const fit = fitIsoView(1400, 900);
+  const dir = ISO_OFFSET.clone().negate().normalize();
+  // Ekran tekisligida "yuqoriga" surilgan nishon (y > pol)
+  const t = new THREE.Vector3(...fit.target).add(new THREE.Vector3(0, 1, 0).projectOnPlane(dir).normalize().multiplyScalar(5));
+  assert.ok(t.y > TARGET_Y + 1, "surish nishonni ko'tardi");
+  const before = projectIso(new THREE.Vector3(3, 0, -2), { ...fit, target: [t.x, t.y, t.z] }, 1400, 900);
+  const k = groundStep(t.y, dir.y);
+  t.addScaledVector(dir, k);
+  assert.ok(Math.abs(t.y - TARGET_Y) < 1e-9, "nishon pol tekisligida");
+  const after = projectIso(new THREE.Vector3(3, 0, -2), { ...fit, target: [t.x, t.y, t.z] }, 1400, 900);
+  assert.ok(Math.abs(before.x - after.x) < 1e-6 && Math.abs(before.y - after.y) < 1e-6, "ekrandagi tasvir o'zgarmadi");
+  assert.equal(groundStep(TARGET_Y, dir.y), 0, "polda — qadam yo'q");
 });
 
 test("statik birlashtirish: bir xil xususiyatli mesh'lar bitta bo'ladi, rang vertex'da; dinamik/shaffof/teksturali chetda; unbatch qaytaradi", () => {

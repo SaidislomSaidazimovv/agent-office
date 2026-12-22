@@ -6,7 +6,7 @@ import { ACESFilmicToneMapping, SRGBColorSpace } from "three";
 import { budgetCrossing } from "./budget";
 import { useLayout } from "./layoutStore";
 import AgentAvatar from "./scene/AgentAvatar";
-import { fitIsoView } from "./scene/cameraFit";
+import { clampTargetDelta, fitIsoView, groundStep } from "./scene/cameraFit";
 import { setActiveSeats, setPlacedRects } from "./scene/collision";
 import ConflictLinks from "./scene/ConflictLinks";
 import LabelDeclutter from "./scene/LabelDeclutter";
@@ -154,6 +154,27 @@ function CameraFit() {
     controls.target.set(...fit.target);
     controls.update();
   }, [controls, camera, width, height]);
+  // Surishda nishon bino ichida qoladi. OrbitControls o'z useFrame'ida (−1
+  // ustuvorlik) yangilanadi; bu undan keyin ishlaydi. Nishon va kamera bir xil
+  // siljitiladi — ko'rish burchagi o'zgarmaydi, faqat chegaradan o'tmaydi.
+  // Avval nishon pol tekisligiga qaytariladi (ekran tekisligida surish uni
+  // yuqoriga ko'taradi), keyin x/z chegaralanadi.
+  const dir = useRef(new THREE.Vector3());
+  useFrame(() => {
+    if (!controls) return;
+    dir.current.subVectors(controls.target, camera.position).normalize();
+    const k = groundStep(controls.target.y, dir.current.y);
+    if (k !== 0) {
+      controls.target.addScaledVector(dir.current, k);
+      camera.position.addScaledVector(dir.current, k);
+    }
+    const { dx, dz } = clampTargetDelta(controls.target.x, controls.target.z);
+    if (dx === 0 && dz === 0) return;
+    controls.target.x += dx;
+    controls.target.z += dz;
+    camera.position.x += dx;
+    camera.position.z += dz;
+  });
   return null;
 }
 

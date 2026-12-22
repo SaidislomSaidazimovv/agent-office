@@ -63,6 +63,30 @@ export function fitIsoView(viewW: number, viewH: number, insets: { top: number; 
   return { zoom, target: [t.x, t.y, t.z], position: [p.x, p.y, p.z] };
 }
 
+/** Surishda nishon bino yarim o'lchamining shu ulushidan nariga o'tmaydi. To'liq
+ *  chegarada bino burchagi ekran markaziga kelib, ekranning ~3/4 qismi bo'sh
+ *  qolardi; 0.6 da esa maksimal zoomda (70) ham chekka xonalar ko'rinadi. */
+export const PAN_LIMIT = 0.6;
+
+/** Surishda kamera nishoni bino ichida qoladi (ofis ko'rinishdan "yo'qolib"
+ *  ketmasin). Chegaradan chiqqan nishon uchun qaytariladigan siljish (dx, dz);
+ *  ichida bo'lsa — (0, 0). */
+export function clampTargetDelta(x: number, z: number): { dx: number; dz: number } {
+  const hx = (BUILDING.W / 2) * PAN_LIMIT, hz = (BUILDING.D / 2) * PAN_LIMIT;
+  const cx = Math.min(hx, Math.max(-hx, x)), cz = Math.min(hz, Math.max(-hz, z));
+  return { dx: cx - x, dz: cz - z };
+}
+
+/** Ekran tekisligida surish nishonni yuqoriga/pastga ham siljitadi (y o'zgaradi) —
+ *  shunda x/z chegarasi ma'nosiz bo'lib, nishon "osmonga" chiqib ketardi. Nishonni
+ *  ko'rish yo'nalishi (`dir`, nishonga qarab) bo'ylab pol ustidagi tekislikka
+ *  qaytaruvchi qadam k: target += dir·k, kamera += dir·k. Ortografik proyeksiyada
+ *  ekrandagi tasvir o'zgarmaydi. */
+export function groundStep(targetY: number, dirY: number): number {
+  if (Math.abs(dirY) < 1e-6) return 0;
+  return (TARGET_Y - targetY) / dirY;
+}
+
 /** Dunyo nuqtasining ekran koordinatasi (px, chap-yuqoridan) — testlar uchun. */
 export function projectIso(point: THREE.Vector3, fit: IsoFit, viewW: number, viewH: number, offset: THREE.Vector3 = ISO_OFFSET): { x: number; y: number } {
   const { right, up } = cameraAxes(offset);
