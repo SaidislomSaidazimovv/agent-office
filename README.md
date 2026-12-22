@@ -49,7 +49,7 @@ It **observes, never runs** Claude Code — no API key, no credentials, nothing 
 - 🎯 **Model-aware context meter** — the token gauge sizes itself to the session's real context window, so **1M-context** sessions read correctly.
 - 🧩 **Sub-agents** — when an agent spawns a `Task`/`Agent` sub-agent, a helper character appears beside it labelled with its real type, and the inspector draws the parent-and-helpers tree.
 - ⚠️ **What one session can't see** — two agents editing the same file light up as a conflict; the office also flags possible loops, blocked agents and the reason, agents running with `--dangerously-skip-permissions` (🔓) and background tasks.
-- 🔎 **Find and follow** — search agents (🔍 or `/`), filter by status, cycle with the arrow keys, name agents, correct a detected role, pin one to the status bar with its live cost, and get a VS Code notification when an agent needs you while the panel is hidden.
+- 🔎 **Find and follow** — search agents (🔍 or `/`), filter by status, cycle with the arrow keys, name agents, correct a detected role, pin one to the status bar with its live cost, hear a soft chime when a turn finishes or a permission is requested (one-click mute), and get a VS Code notification when an agent needs you while the panel is hidden.
 
 ### Cost, history and reports
 
