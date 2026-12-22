@@ -155,6 +155,11 @@ export interface FurnitureItem {
   scale?: number;
   /** Xona jihozi bo'lsa — qaysi xonada (test: xona ichida turadimi). */
   room?: string;
+  /** Joylashuv shartnomasi (S9-0, test tekshiradi): orqa tomoni devorga tegib
+   *  turadi (BACK_DEPTH bo'yicha) va old tomoni devordan xonaga qaraydi. */
+  against?: boolean;
+  /** Joylashuv shartnomasi: old tomoni (lokal +z) shu nuqtaga qaraydi. */
+  faces?: [number, number];
 }
 
 /** Oyoq izi yarim o'lchamlari (aylanmagan holatda). null — to'siq emas. */
@@ -188,7 +193,7 @@ export const FOOTPRINT: Record<FurnitureType, { hx: number; hz: number } | null>
 };
 
 export const OPEN_FURNITURE: FurnitureItem[] = [
-  { type: "reception", x: 0, z: 7.5 },
+  { type: "reception", x: 0, z: 7.5, faces: [0, 0] },
   { type: "plant", x: -16, z: 6, scale: 1.1 },
   { type: "plant", x: 16, z: 6, scale: 1.1 },
   { type: "plant", x: -16, z: -6, scale: 1.1 },
@@ -201,12 +206,12 @@ export const OPEN_FURNITURE: FurnitureItem[] = [
   { type: "collabTable", x: 0, z: 1.5 },
   { type: "standBoard", x: 3.4, z: 1.5, ry: -Math.PI / 2 },
   // Kofe nuqtasi va printer burchagi — yuqori xonalar devori yonida (eshiklardan chetda)
-  { type: "coffeePoint", x: 6.5, z: -9.05 },
-  { type: "printer", x: -7.5, z: -9.05 },
+  { type: "coffeePoint", x: 6.5, z: -9.05, against: true },
+  { type: "printer", x: -7.5, z: -9.05, against: true },
   // Lokerlar va telefon kabinalari — chap devor (iso kameraga qaragan uzoq devor;
   // o'ng devor yaqin tomonda — u yerda faqat orqasi ko'rinardi). Lokerlar devor
   // soati (z −6, 2.35 m) ostida, rasmlar (z 0 va 6) bilan to'qnashmaydi.
-  { type: "lockers", x: -22.6, z: -4.4, ry: Math.PI / 2 },
+  { type: "lockers", x: -22.6, z: -4.4, ry: Math.PI / 2, against: true },
   { type: "phoneBooth", x: -22.2, z: -1.3, ry: Math.PI / 2 },
   { type: "phoneBooth", x: -22.2, z: 1.3, ry: Math.PI / 2 },
   // Ajratkich gultuvaklar — klasterlar bilan markaz orasida
@@ -221,10 +226,10 @@ export const OPEN_FURNITURE: FurnitureItem[] = [
   { type: "plantGroup", x: 21.9, z: 8.4 },
   // Resepshn: kutish joyi (ikki kreslo + past stol) va ortidagi devorda logotip
   // paneli (yo'lak tomonga qaragan — iso'da ko'rinmaydi, FPV'da ko'rinadi)
-  { type: "armchair", x: -5.4, z: 7.0, ry: Math.PI / 2 },
+  { type: "armchair", x: -5.4, z: 7.0, ry: Math.PI / 2, faces: [-4.4, 7.0] },
   { type: "sideTable", x: -4.4, z: 7.0 },
-  { type: "armchair", x: -3.4, z: 7.0, ry: -Math.PI / 2 },
-  { type: "logoWall", x: -1.0, z: 9.36, ry: Math.PI },
+  { type: "armchair", x: -3.4, z: 7.0, ry: -Math.PI / 2, faces: [-4.4, 7.0] },
+  { type: "logoWall", x: -1.0, z: 9.36, ry: Math.PI, against: true },
 ];
 
 // ── Xona jihozlari — MA'LUMOT (S8-5) ──
@@ -232,36 +237,36 @@ export const OPEN_FURNITURE: FurnitureItem[] = [
 // to'rtburchaklarda; yangi qo'shilganlari shu ro'yxatda.)
 export const ROOM_FURNITURE: FurnitureItem[] = [
   // Oshxona [-9,-1]: muzlatkich, peshtaxta ustidagi jihozlar, orol + bar stullari, 2 ta ovqat stoli
-  { type: "fridge", x: -8.45, z: -15.5, room: "kitchen" },
+  { type: "fridge", x: -8.45, z: -15.5, room: "kitchen", against: true },
   { type: "kitchenAppliances", x: -5, z: -15.5, room: "kitchen" },
   { type: "kitchenIsland", x: -5, z: -12.5, room: "kitchen" },
   // (z −13.3 — orqaroqda: old devor iso kameraga yaqin va xonaning old ~2 m'ini to'sadi)
   { type: "bistroTable", x: -7.9, z: -13.3, room: "kitchen" },
   { type: "bistroTable", x: -2.1, z: -13.3, room: "kitchen" },
   // Majlis [-1,8]: kredensa + devor ekrani (o'chiq)
-  { type: "credenza", x: 6.6, z: -15.6, room: "meeting" },
+  { type: "credenza", x: 6.6, z: -15.6, room: "meeting", against: true },
   // Hojatxona [8,15]: qo'l quritgich
-  { type: "handDryer", x: 12.95, z: -15.8, room: "bathroom" },
+  { type: "handDryer", x: 12.95, z: -15.8, room: "bathroom", against: true },
   // Server [-23,-9]: javonlar ustida kabel lotoklari, qator oxirida UPS
   { type: "cableTray", x: -16, z: -15.4, room: "server" },
   { type: "cableTray", x: -16, z: -11, room: "server" },
-  { type: "ups", x: -9.6, z: -15.45, room: "server" },
-  { type: "ups", x: -9.6, z: -11.0, room: "server" },
+  { type: "ups", x: -9.6, z: -15.45, room: "server", faces: [-9.6, -13.2] },
+  { type: "ups", x: -9.6, z: -11.0, room: "server", faces: [-9.6, -13.2] },
   // Kutubxona [-23,-11]: yaqin (perimetr) devordagi javonlar qatori iso kameraga
   // faqat oq orqasini ko'rsatib xonani to'sardi — chap devorga ko'chdi (old tomoni
   // +x, kameraga); bo'shagan yaqin devor yonida past o'qish burchagi.
   // x: perimetr devor yuzi (−22.85) + javon chuqurligining yarmi (0.175) + 5 mm
-  { type: "bookshelf", x: -22.67, z: 12.4, ry: Math.PI / 2, room: "library" },
-  { type: "bookshelf", x: -22.67, z: 13.65, ry: Math.PI / 2, room: "library" },
-  { type: "bookshelf", x: -22.67, z: 14.9, ry: Math.PI / 2, room: "library" },
-  { type: "armchair", x: -20.4, z: 14.9, ry: Math.PI / 2, room: "library" },
+  { type: "bookshelf", x: -22.67, z: 12.4, ry: Math.PI / 2, room: "library", against: true },
+  { type: "bookshelf", x: -22.67, z: 13.65, ry: Math.PI / 2, room: "library", against: true },
+  { type: "bookshelf", x: -22.67, z: 14.9, ry: Math.PI / 2, room: "library", against: true },
+  { type: "armchair", x: -20.4, z: 14.9, ry: Math.PI / 2, room: "library", faces: [-19.1, 14.9] },
   { type: "sideTable", x: -19.1, z: 14.9, room: "library" },
-  { type: "armchair", x: -17.8, z: 14.9, ry: -Math.PI / 2, room: "library" },
+  { type: "armchair", x: -17.8, z: 14.9, ry: -Math.PI / 2, room: "library", faces: [-19.1, 14.9] },
   { type: "floorLamp", x: -21.4, z: 15.35, room: "library" },
   // Dam olish [-3,7]: TV chap devorga (ilgari orqa devorda — divan ORTIDA edi),
   // tagida konsol; oldida 2 ta bean-bag (yon divan unga qaraydi)
-  { type: "wallTV", x: -2.84, z: 13.0, ry: Math.PI / 2, room: "lounge" },
-  { type: "tvConsole", x: -2.62, z: 13.0, ry: Math.PI / 2, room: "lounge" },
+  { type: "wallTV", x: -2.84, z: 13.0, ry: Math.PI / 2, room: "lounge", against: true },
+  { type: "tvConsole", x: -2.62, z: 13.0, ry: Math.PI / 2, room: "lounge", against: true },
   { type: "beanBag", x: -1.2, z: 12.3, room: "lounge" },
   { type: "beanBag", x: -1.2, z: 13.7, room: "lounge" },
 ];
@@ -288,51 +293,90 @@ export interface DecorItem {
   scale?: number;
   /** Rang (rasm, divan). */
   color?: string;
+  against?: boolean;
+  faces?: [number, number];
 }
 
+/** Server xonasi qatorlari orasidagi yo'lak (z) — javonlar unga qaraydi. */
+const SERVER_AISLE_Z = -13.2;
 const RACK_XS = [-21, -19, -17, -15, -13, -11];
 
 export const ROOM_DECOR: DecorItem[] = [
   // Server [-23,-9]: orqa qator devorga taqalgan, old qator yo'lakka qaragan
-  ...RACK_XS.map((x): DecorItem => ({ type: "serverRack", x, z: -15.4, room: "server" })),
-  ...RACK_XS.map((x): DecorItem => ({ type: "serverRack", x, z: -11, ry: Math.PI, room: "server" })),
-  { type: "coolingUnit", x: -22.6, z: -13, ry: Math.PI / 2, room: "server" },
+  ...RACK_XS.map((x): DecorItem => ({ type: "serverRack", x, z: -15.4, room: "server", against: true })),
+  ...RACK_XS.map((x): DecorItem => ({ type: "serverRack", x, z: -11, ry: Math.PI, room: "server", faces: [x, SERVER_AISLE_Z] })),
+  { type: "coolingUnit", x: -22.6, z: -13, ry: Math.PI / 2, room: "server", against: true },
   // Oshxona [-9,-1]
-  { type: "kitchen", x: -5, z: -15.5, room: "kitchen" },
+  { type: "kitchen", x: -5, z: -15.5, room: "kitchen", against: true },
   // Majlis [-1,8]
   { type: "meetingTable", x: 3.5, z: -12.5, room: "meeting" },
-  { type: "whiteboard", x: 3.5, z: -15.82, room: "meeting" },
+  { type: "whiteboard", x: 3.5, z: -15.82, room: "meeting", against: true },
   // Hojatxona [8,15]
-  { type: "stall", x: 9.8, z: -15, room: "bathroom" },
-  { type: "stall", x: 11.8, z: -15, room: "bathroom" },
-  { type: "sink", x: 13.6, z: -15.675, room: "bathroom" },
-  { type: "sink", x: 14.4, z: -15.675, room: "bathroom" },
+  { type: "stall", x: 9.8, z: -15, room: "bathroom", against: true },
+  { type: "stall", x: 11.8, z: -15, room: "bathroom", against: true },
+  { type: "sink", x: 13.6, z: -15.675, room: "bathroom", against: true },
+  { type: "sink", x: 14.4, z: -15.675, room: "bathroom", against: true },
   // Shisha xona A [15,23]
   { type: "meetingTable", x: 19, z: -12.8, r: 0.9, room: "glassA" },
   // Kutubxona [-23,-11]
-  { type: "bookshelf", x: -21.5, z: 11, room: "library" },
-  { type: "bookshelf", x: -18.5, z: 11, room: "library" },
-  { type: "bookshelf", x: -15.5, z: 11, room: "library" },
+  { type: "bookshelf", x: -21.5, z: 11, room: "library", against: true },
+  { type: "bookshelf", x: -18.5, z: 11, room: "library", against: true },
+  { type: "bookshelf", x: -15.5, z: 11, room: "library", against: true },
   { type: "readingTable", x: -13.5, z: 13, room: "library" },
   // Fokus [-11,-3]
-  { type: "emptyDesk", x: -7, z: 14.5, ry: Math.PI, room: "focus" },
+  { type: "emptyDesk", x: -7, z: 14.5, ry: Math.PI, room: "focus", against: true },
   { type: "plant", x: -4, z: 15, scale: 1.0, room: "focus" },
   // Dam olish [-3,7]
-  { type: "sofa", x: 2, z: 15, color: "#4a5568", room: "lounge" },
-  { type: "sofa", x: 5.5, z: 13, ry: -Math.PI / 2, color: "#556070", room: "lounge" },
+  { type: "sofa", x: 2, z: 15, color: "#4a5568", room: "lounge", faces: [2, 13] },
+  { type: "sofa", x: 5.5, z: 13, ry: -Math.PI / 2, color: "#556070", room: "lounge", faces: [-2.84, 13] },
   { type: "coffeeTable", x: 2, z: 13, room: "lounge" },
   // Shisha xona B [7,15] — ofis
-  { type: "emptyDesk", x: 9.5, z: 14.5, ry: Math.PI, room: "glassB" },
-  { type: "emptyDesk", x: 12.5, z: 14.5, ry: Math.PI, room: "glassB" },
+  { type: "emptyDesk", x: 9.5, z: 14.5, ry: Math.PI, room: "glassB", against: true },
+  { type: "emptyDesk", x: 12.5, z: 14.5, ry: Math.PI, room: "glassB", against: true },
   // Shisha xona C [15,23] — majlis
   { type: "meetingTable", x: 19, z: 13, r: 0.9, room: "glassC" },
   // Devordagi rasmlar va soat (ochiq ofisga qaragan)
-  { type: "painting", x: -12, y: 1.6, z: -9.36, color: "#c85a3c" },
-  { type: "painting", x: 22.85, y: 1.7, z: 0, ry: -Math.PI / 2, color: "#3a7bc8" },
-  { type: "wallClock", x: -22.85, y: 2.35, z: -6, ry: Math.PI / 2 },
-  { type: "painting", x: -22.85, y: 1.6, z: 6, ry: Math.PI / 2, color: "#5a8c5a" },
-  { type: "painting", x: 22.85, y: 1.6, z: -6, ry: -Math.PI / 2, color: "#c8a03a" },
+  { type: "painting", x: -12, y: 1.6, z: -9.36, color: "#c85a3c", against: true },
+  { type: "painting", x: 22.85, y: 1.7, z: 0, ry: -Math.PI / 2, color: "#3a7bc8", against: true },
+  { type: "wallClock", x: -22.85, y: 2.35, z: -6, ry: Math.PI / 2, against: true },
+  { type: "painting", x: -22.85, y: 1.6, z: 6, ry: Math.PI / 2, color: "#5a8c5a", against: true },
+  { type: "painting", x: 22.85, y: 1.6, z: -6, ry: -Math.PI / 2, color: "#c8a03a", against: true },
 ];
+
+/** Buyum markazidan ORQA yuzigacha masofa (lokal −z bo'ylab; old tomoni +z).
+ *  OfficeDecor'dagi geometriyaga mos — komponent o'zgarsa shu ham. Faqat
+ *  joylashuv shartnomasi (against) tekshiriladigan turlar uchun. */
+export const BACK_DEPTH: Partial<Record<FurnitureType | DecorType, number>> = {
+  serverRack: 0.45, // korpus 0.9
+  coolingUnit: 0.25,
+  kitchen: 0.375, // granit usti 0.75
+  whiteboard: 0.035,
+  stall: 0.36, // unitaz bachogi orqasi (kabina panellari emas)
+  sink: 0.175, // oyna orqasi
+  bookshelf: 0.175,
+  emptyDesk: 0.375, // stol usti 0.75 (monitor tomoni)
+  painting: 0.03,
+  wallClock: 0.03,
+  coffeePoint: 0.3,
+  printer: 0.3,
+  lockers: 0.225,
+  fridge: 0.35,
+  credenza: 0.225,
+  handDryer: 0,
+  tvConsole: 0.22,
+  wallTV: 0.04,
+  logoWall: 0.015,
+};
+/** Oyoq izi yo'q (devordagi) buyumlarning yarim eni — eshik tavaqasi ularni
+ *  to'smasligini tekshirish uchun. */
+export const WALL_ITEM_HALF_W: Partial<Record<FurnitureType | DecorType, number>> = {
+  painting: 0.55,
+  wallClock: 0.3,
+  whiteboard: 0.975,
+  logoWall: 1.2,
+  wallTV: 1.0,
+  handDryer: 0.14,
+};
 
 /** Buyum oyoq izi (aylanishni hisobga olgan AABB); to'siq bo'lmasa null. */
 export function itemRect(it: FurnitureItem): Rect | null {
