@@ -36,7 +36,7 @@ import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
-import { BUILDING, FOOTPRINT, FPV_BOUNDS, itemRect, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
+import { BACK_DEPTH, BUILDING, doorLeaf, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
 import { translate } from "../webview-ui/src/i18n.js";
 import { baseboardBoxes, SIGN, signPlacements, thresholdBoxes } from "../webview-ui/src/scene/architecture.js";
 import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layoutMigrate.js";
@@ -2017,6 +2017,97 @@ test("xona belgilari: har xonada bitta, eshik teshigi ustida emas, yo'lak tomond
       assert.ok(t && t !== `room.${sg.key}`, `${sg.key}: ${lang} tarjimasi bor`);
     }
   }
+});
+
+// ── Joylashuv shartnomalari (S9-0) ──
+// Ma'lumotdagi buyumlar: `against` — orqasi devor yuziga tegadi (oraliq ≤ 6 sm,
+// devorga botishi ≤ 6 sm) va old tomoni devordan qaraydi; `faces` — old tomoni
+// (lokal +z) berilgan nuqtaga ±45° ichida qaraydi. Eshik tavaqasi mebelga
+// urilmaydi va devordagi buyumni to'smaydi; FPV boshlang'ich joyidan har tomonga
+// kamida 1 m yurish mumkin. Hozirgi buzilishlar (audit 2026-12-22) KNOWN'da —
+// S9-1 tuzatgan sari ro'yxatdan o'chiriladi. Ro'yxat haqiqat bilan AYNAN teng
+// bo'lishi shart: yangi buzilish ham, tuzatilib eskirgan yozuv ham testni yiqitadi.
+const PLACEMENT_KNOWN = [
+  "against:stall@9.8,-15", // unitaz kabina orqa devoridan 0.5 m oldinda
+  "against:stall@11.8,-15",
+  "against:bookshelf@-21.5,11", // kutubxona: old devordan 1.2 m, orqasi eshikka
+  "against:bookshelf@-18.5,11",
+  "against:bookshelf@-15.5,11",
+  "against:emptyDesk@-7,14.5", // fokus/shisha ofis stollari devordan ~1 m
+  "against:emptyDesk@9.5,14.5",
+  "against:emptyDesk@12.5,14.5",
+  "faces:reception@0,7.5", // logotipli old tomoni logotip devoriga qaragan
+  "faces:ups@-9.6,-11", // o'z qatoridagi javonlarga teskari
+  "faces:sofa@2,15", // devorga qaragan, orqasi kofe stoliga
+  "door:kitchen>printer@-7.5,-9.05", // tavaqa printer ichidan o'tadi
+  "cover:lounge>logoWall@-1,9.36", // tavaqa logotip panelini to'sadi
+  "fpv:start", // ikki o'simlik va resepshn orasida qisilgan
+];
+test("joylashuv shartnomalari: devorga taqalgan, to'g'ri tomonga qaragan, eshik urilmaydi, FPV start erkin — buzilishlar faqat ma'lum ro'yxatda", () => {
+  const TOUCH_GAP = 0.06, EMBED = 0.06;
+  type Placed = { type: string; x: number; z: number; ry?: number; against?: boolean; faces?: [number, number] };
+  const items: Placed[] = [...OPEN_FURNITURE, ...ROOM_FURNITURE, ...ROOM_DECOR];
+  const id = (it: Placed) => `${it.type}@${it.x},${it.z}`;
+  const walls = wallRects(WALL_VIS_HALF, PERIM_VIS_HALF, false); // shisha devorga hech narsa osilmaydi
+  const out: string[] = [];
+  for (const it of items) {
+    const ry = it.ry ?? 0;
+    const fx = Math.sin(ry), fz = Math.cos(ry); // old tomon (lokal +z) dunyoda
+    if (it.against) {
+      const back = BACK_DEPTH[it.type as keyof typeof BACK_DEPTH];
+      assert.ok(back !== undefined, `${id(it)}: BACK_DEPTH'da chuqurligi bor`);
+      assert.ok(Math.abs(fx) < 1e-9 || Math.abs(fz) < 1e-9, `${id(it)}: devorga taqalgan buyum o'qqa parallel`);
+      const bx = it.x - back! * fx, bz = it.z - back! * fz;
+      const touches = walls.some((w) => {
+        if (Math.abs(fx) > 0.5) {
+          const gap = (bx - (fx > 0 ? w.x1 : w.x0)) * Math.sign(fx);
+          return gap <= TOUCH_GAP && gap >= -EMBED && it.z > w.z0 && it.z < w.z1;
+        }
+        const gap = (bz - (fz > 0 ? w.z1 : w.z0)) * Math.sign(fz);
+        return gap <= TOUCH_GAP && gap >= -EMBED && it.x > w.x0 && it.x < w.x1;
+      });
+      if (!touches) out.push(`against:${id(it)}`);
+    }
+    if (it.faces) {
+      const dx = it.faces[0] - it.x, dz = it.faces[1] - it.z;
+      if ((dx * fx + dz * fz) / Math.hypot(dx, dz) < Math.SQRT1_2) out.push(`faces:${id(it)}`);
+    }
+  }
+  for (const room of LAYOUT_ROOMS) {
+    const L = doorLeaf(room);
+    // Tavaqa (kesma) oyoq izi bor buyumlarga urilmaydi
+    for (const it of [...OPEN_FURNITURE, ...ROOM_FURNITURE]) {
+      const rc = itemRect(it);
+      if (!rc) continue;
+      let hit = false;
+      for (let t = 0; t <= 1 + 1e-9 && !hit; t += 0.02) {
+        const x = L.hx + (L.ex - L.hx) * t, z = L.hz + (L.ez - L.hz) * t;
+        hit = x > rc.x0 && x < rc.x1 && z > rc.z0 && z < rc.z1;
+      }
+      if (hit) out.push(`door:${room.key}>${id(it)}`);
+    }
+    // Ochiq tavaqa yotgan devor bo'lagidagi (yo'lak tomoni) buyumni to'smaydi
+    const faceZ = (room.side === "top" ? -ROOM_LINE : ROOM_LINE) + WALL_VIS_HALF * L.swing;
+    const [lx0, lx1] = [Math.min(L.hx, L.ex), Math.max(L.hx, L.ex)];
+    for (const it of items) {
+      const hw = WALL_ITEM_HALF_W[it.type as keyof typeof WALL_ITEM_HALF_W];
+      const back = BACK_DEPTH[it.type as keyof typeof BACK_DEPTH];
+      if (hw === undefined || back === undefined) continue;
+      const fz = Math.cos(it.ry ?? 0);
+      if (Math.abs(fz - L.swing) > 1e-6) continue; // boshqa tomonga qaragan
+      if (Math.abs(it.z - back * fz - faceZ) > TOUCH_GAP) continue; // boshqa devorda
+      if (it.x + hw > lx0 && it.x - hw < lx1) out.push(`cover:${room.key}>${id(it)}`);
+    }
+  }
+  // FPV: boshlang'ich joydan har tomonga (statik to'siqlar, kamera radiusi 0.4) ≥ 1 m
+  const obs = [...wallRects(), ...furnitureRects()];
+  const free = (x: number, z: number) => !obs.some((o) => x > o.x0 - 0.4 && x < o.x1 + 0.4 && z > o.z0 - 0.4 && z < o.z1 + 0.4);
+  assert.ok(free(FPV_START.x, FPV_START.z), "FPV boshlang'ich joyi to'siq ichida emas");
+  const reach = (dx: number, dz: number) => { let d = 0; while (d < 1 && free(FPV_START.x + dx * (d + 0.05), FPV_START.z + dz * (d + 0.05))) d += 0.05; return d; };
+  if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => reach(dx, dz) < 1 - 1e-9)) out.push("fpv:start");
+  const got = [...out].sort(), want = [...PLACEMENT_KNOWN].sort();
+  const extra = got.filter((x) => !want.includes(x)), fixed = want.filter((x) => !got.includes(x));
+  assert.deepEqual(got, want, `yangi buzilish: [${extra.join(", ")}] · tuzatilgan (KNOWN'dan o'chiring): [${fixed.join(", ")}]`);
 });
 
 test("yorliqlar: uzoqda yashirin; tanlangan / e'tibor talab qilgan doim ko'rinadi; FPV masofa bo'yicha", () => {
