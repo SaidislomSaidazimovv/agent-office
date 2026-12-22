@@ -118,7 +118,9 @@ async function measure(browser, base, sc) {
     // kichik) kadr qiymati yugurishdan yugurishga ~20% tebranardi (24 agent:
     // 779–994). Regressiya o'lchovi uchun sahna har gal bir xil bo'lishi kerak.
     try {
-      localStorage.setItem("agent-office.settings", JSON.stringify({ state: { wander: false }, version: 0 }));
+      // quality: "high" — avto sifat headless (swiftshader) sekinligida darajani
+      // pasaytirardi; baseline qat'iy bir darajada o'lchanadi.
+      localStorage.setItem("agent-office.settings", JSON.stringify({ state: { wander: false, quality: "high" }, version: 0 }));
     } catch {}
   });
   await page.setViewport({ width: 1600, height: 1000 });

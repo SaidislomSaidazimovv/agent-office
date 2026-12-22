@@ -30,6 +30,7 @@ import { compareSessions, dailyCost, dayStatFor, filterDaysByProject, grandTotal
 import { buildInsights, costSpike, editedFile, fileConflicts } from "../webview-ui/src/insights.js";
 import type { AgentView as AgentViewT } from "../webview-ui/src/store.js";
 import { dprFor, shadowEvery, shadowSignature, useSettings } from "../webview-ui/src/settings.js";
+import { autoStep, BACKOFF_START_MS, FrameWindow, GOOD_WINDOWS, initialAuto, PAUSE_MS, SLOW_WINDOWS, UP_TRIAL_MS } from "../webview-ui/src/qualityAuto.js";
 import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
@@ -42,6 +43,7 @@ import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layo
 import { declutterLabels, LABEL_DIST, LABEL_ZOOM, labelVisible, needsAttention } from "../webview-ui/src/scene/labelVisibility.js";
 import { bindPosition, BONES, buildBones, buildHumanGeometry, humanGeometry } from "../webview-ui/src/scene/humanRig.js";
 import { ROLE_PRESETS } from "../webview-ui/src/scene/roles.js";
+import { buildingCorners, clampTargetDelta, fitIsoView, groundStep, ISO_OFFSET, PAN_LIMIT, projectIso, TARGET_Y, VIEW_INSETS } from "../webview-ui/src/scene/cameraFit.js";
 import { EDGES, NODES, nearestNode, pathBetween } from "../webview-ui/src/scene/nav.js";
 import { blocked, setActiveSeats } from "../webview-ui/src/scene/collision.js";
 import { CLUTTER_TIERS, clutterLevel, MAX_CLUTTER } from "../webview-ui/src/scene/clutter.js";
@@ -1654,6 +1656,82 @@ test("sifat rejimi: tejamkor → past dpr + kamroq soya yangilanishi", () => {
   assert.ok(dprFor("low") < 1, "tejamkor rejimda piksel zichligi pasayadi");
   assert.ok(shadowEvery("low") > shadowEvery("high"), "tejamkor rejimda soya kamroq yangilanadi");
   assert.ok(shadowEvery("high") >= 60, "zaxira yangilanish — har freym/4 freym emas (asosiysi hodisaga bog'liq)");
+  // O'rta daraja — yuqori va tejamkor orasida (S8-8)
+  assert.ok(dprFor("low") < dprFor("medium") && dprFor("medium") < dprFor("high"), "o'rta: piksel zichligi oraliqda");
+  assert.ok(shadowEvery("high") < shadowEvery("medium") && shadowEvery("medium") < shadowEvery("low"), "o'rta: soya yangilanishi oraliqda");
+});
+
+test("autoStep: uzoq sekin → bosqichma-bosqich pasayadi, eng pastda qoladi", () => {
+  let s = initialAuto();
+  let now = 0;
+  const feed = (ms: number, n: number) => { for (let i = 0; i < n; i++) { now += 1000; s = autoStep(s, ms, now); } };
+  assert.equal(s.tier, "high");
+  feed(40, SLOW_WINDOWS - 1);
+  assert.equal(s.tier, "high", "bir-ikki sekin oyna — hali pasaymaydi");
+  feed(40, 1);
+  assert.equal(s.tier, "medium", "ketma-ket sekin oynalar — bir daraja");
+  feed(40, SLOW_WINDOWS);
+  assert.equal(s.tier, "low");
+  feed(40, SLOW_WINDOWS * 3);
+  assert.equal(s.tier, "low", "eng pastdan pastga tushmaydi");
+});
+
+test("autoStep: oraliq oyna ketma-ketlikni uzadi; uzoq yaxshi → ko'tariladi", () => {
+  let s = { ...initialAuto(), tier: "low" as const };
+  let now = 100_000;
+  const feed = (ms: number, n: number) => { for (let i = 0; i < n; i++) { now += 1000; s = autoStep(s, ms, now); } };
+  feed(16, GOOD_WINDOWS - 1);
+  feed(21, 1); // oraliq (18–25 ms)
+  feed(16, GOOD_WINDOWS - 1);
+  assert.equal(s.tier, "low", "uzilgan ketma-ketlik — ko'tarilmaydi");
+  feed(16, 1);
+  assert.equal(s.tier, "medium", "ketma-ket yaxshi oynalar — bir daraja yuqori");
+  s = { ...initialAuto(), tier: "high" };
+  feed(30, SLOW_WINDOWS - 1);
+  feed(21, 1);
+  feed(30, SLOW_WINDOWS - 1);
+  assert.equal(s.tier, "high", "uzilgan sekin ketma-ketlik — pasaymaydi");
+});
+
+test("autoStep: muvaffaqiyatsiz ko'tarish keyingi ko'tarishni bloklaydi (muddat ikki baravar)", () => {
+  let s = { ...initialAuto(), tier: "medium" as const };
+  let now = 0;
+  const feed = (ms: number, n: number) => { for (let i = 0; i < n; i++) { now += 1000; s = autoStep(s, ms, now); } };
+  feed(16, GOOD_WINDOWS);
+  assert.equal(s.tier, "high", "ko'tarildi");
+  feed(40, SLOW_WINDOWS); // ko'tarilgach darrov sekin → muvaffaqiyatsiz
+  assert.equal(s.tier, "medium");
+  assert.equal(s.upBlockedUntil, now + BACKOFF_START_MS, "ko'tarish bloklandi");
+  feed(16, GOOD_WINDOWS);
+  assert.equal(s.tier, "medium", "blok davomida ko'tarilmaydi");
+  now = s.upBlockedUntil;
+  feed(16, 1);
+  assert.equal(s.tier, "high", "blokdan keyin darrov urinadi (yaxshi oynalar blok davomida ham sanalgan)");
+  feed(40, SLOW_WINDOWS);
+  assert.equal(s.upBlockedUntil, now + BACKOFF_START_MS * 2, "ikkinchi muvaffaqiyatsizlik — blok ikki baravar");
+  // Ko'tarishdan ancha keyin sekinlashish — muvaffaqiyatsizlik emas (blok qo'shilmaydi)
+  let q = { ...initialAuto(), tier: "medium" as const };
+  let t = 0;
+  for (let i = 0; i < GOOD_WINDOWS; i++) { t += 1000; q = autoStep(q, 16, t); }
+  t += UP_TRIAL_MS + 5000;
+  for (let i = 0; i < SLOW_WINDOWS; i++) { t += 1000; q = autoStep(q, 40, t); }
+  assert.equal(q.tier, "medium");
+  assert.equal(q.upBlockedUntil, 0, "kech sekinlashish — blok yo'q");
+});
+
+test("FrameWindow: ~1 s oynada o'rtacha; pauza tashlanadi, juda sekin kadrlar esa sanaladi", () => {
+  const w = new FrameWindow(1000);
+  let now = 0, out: number | null = null;
+  for (let i = 0; i < 60 && out == null; i++) { now += 20; out = w.push(20, now); }
+  assert.equal(out, 20, "o'rtacha kadr vaqti");
+  assert.equal(w.push(PAUSE_MS + 1, now + 5000), null, "uzun pauza — hisobga olinmaydi");
+  // Juda sekin, lekin haqiqiy kadrlar (~1 FPS) — hisobga olinadi (pasayish uchun)
+  const slow = new FrameWindow(1000);
+  let tt = 0, avg: number | null = null;
+  for (let i = 0; i < 5 && avg == null; i++) { tt += 800; avg = slow.push(800, tt); }
+  assert.equal(avg, 800, "sekin kadrlar o'rtachaga kiradi");
+  assert.equal(w.push(0, now + 5000), null, "nol — hisobga olinmaydi");
+  assert.equal(w.push(NaN, now + 5000), null, "NaN — hisobga olinmaydi");
 });
 test("ofis rejasi: xonalar qatorni bo'shliqsiz to'ldiradi, eshiklar xona ichida, devorlar eski qo'lda yozilgan to'siqlar bilan bir xil", () => {
   for (const side of ["top", "bottom"] as const) {
@@ -2032,6 +2110,57 @@ test("humanGeometry: bir xil ko'rinish — bitta umumiy geometriya; LOD low yeng
   assert.ok(humanGeometry(s, "low").getAttribute("position").count < humanGeometry(s, "high").getAttribute("position").count);
 });
 
+test("cameraFit: ofis har panel o'lchamida foydalanish maydoniga to'liq sig'adi", () => {
+  for (const [w, h] of [[1400, 900], [900, 900], [520, 900], [1400, 420], [360, 640]]) {
+    const fit = fitIsoView(w, h);
+    assert.ok(Number.isFinite(fit.zoom) && fit.zoom > 0, `${w}x${h}: zoom`);
+    const pts = buildingCorners().map((c) => projectIso(c, fit, w, h));
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const e = 0.5; // px
+    assert.ok(Math.min(...xs) >= VIEW_INSETS.side - e && Math.max(...xs) <= w - VIEW_INSETS.side + e, `${w}x${h}: gorizontal sig'adi`);
+    assert.ok(Math.min(...ys) >= VIEW_INSETS.top - e && Math.max(...ys) <= h - VIEW_INSETS.bottom + e, `${w}x${h}: vertikal sig'adi`);
+    // Kamida bir o'q bo'yicha maydonni to'ldiradi (bo'sh joy isrof qilinmaydi)
+    const fillX = (Math.max(...xs) - Math.min(...xs)) / (w - 2 * VIEW_INSETS.side);
+    const fillY = (Math.max(...ys) - Math.min(...ys)) / (h - VIEW_INSETS.top - VIEW_INSETS.bottom);
+    assert.ok(Math.max(fillX, fillY) > 0.999, `${w}x${h}: maydon to'ldirildi (${fillX.toFixed(3)}, ${fillY.toFixed(3)})`);
+    assert.ok(Math.abs(fit.target[1] - TARGET_Y) < 1e-9, "nishon pol ustida");
+  }
+});
+
+test("cameraFit: tor panelda kichikroq zoom; bino markazi maydon o'rtasida", () => {
+  assert.ok(fitIsoView(520, 900).zoom < fitIsoView(1400, 900).zoom);
+  const w = 1400, h = 900, fit = fitIsoView(w, h);
+  const pts = buildingCorners().map((c) => projectIso(c, fit, w, h));
+  const cx = (Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2;
+  const cy = (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2;
+  assert.ok(Math.abs(cx - w / 2) < 0.5, `gorizontal markaz ${cx}`);
+  assert.ok(Math.abs(cy - (VIEW_INSETS.top + (h - VIEW_INSETS.bottom)) / 2) < 0.5, `vertikal markaz ${cy}`);
+});
+
+test("cameraFit: surishda nishon bino chegarasida to'xtaydi", () => {
+  const hx = 23 * PAN_LIMIT, hz = 16 * PAN_LIMIT;
+  const eq = (r: { dx: number; dz: number }, dx: number, dz: number, m: string) => assert.ok(Math.abs(r.dx - dx) < 1e-9 && Math.abs(r.dz - dz) < 1e-9, `${m}: ${r.dx}, ${r.dz}`);
+  eq(clampTargetDelta(0, 0), 0, 0, "ichida — siljimaydi");
+  eq(clampTargetDelta(-hx, hz), 0, 0, "aynan chegarada — siljimaydi");
+  eq(clampTargetDelta(30, 0), hx - 30, 0, "o'ngdan chiqdi — chegaraga qaytadi");
+  eq(clampTargetDelta(-40, -20), 40 - hx, 20 - hz, "burchakdan chiqdi — ikkala o'q");
+});
+
+test("cameraFit: surilgan nishon ko'rish yo'nalishi bo'ylab polga qaytadi, ekrandagi joyi o'zgarmaydi", () => {
+  const fit = fitIsoView(1400, 900);
+  const dir = ISO_OFFSET.clone().negate().normalize();
+  // Ekran tekisligida "yuqoriga" surilgan nishon (y > pol)
+  const t = new THREE.Vector3(...fit.target).add(new THREE.Vector3(0, 1, 0).projectOnPlane(dir).normalize().multiplyScalar(5));
+  assert.ok(t.y > TARGET_Y + 1, "surish nishonni ko'tardi");
+  const before = projectIso(new THREE.Vector3(3, 0, -2), { ...fit, target: [t.x, t.y, t.z] }, 1400, 900);
+  const k = groundStep(t.y, dir.y);
+  t.addScaledVector(dir, k);
+  assert.ok(Math.abs(t.y - TARGET_Y) < 1e-9, "nishon pol tekisligida");
+  const after = projectIso(new THREE.Vector3(3, 0, -2), { ...fit, target: [t.x, t.y, t.z] }, 1400, 900);
+  assert.ok(Math.abs(before.x - after.x) < 1e-6 && Math.abs(before.y - after.y) < 1e-6, "ekrandagi tasvir o'zgarmadi");
+  assert.equal(groundStep(TARGET_Y, dir.y), 0, "polda — qadam yo'q");
+});
+
 test("statik birlashtirish: bir xil xususiyatli mesh'lar bitta bo'ladi, rang vertex'da; dinamik/shaffof/teksturali chetda; unbatch qaytaradi", () => {
   const root = new THREE.Group();
   root.position.set(10, 0, 0); // ildiz o'zi siljigan — geometriya ildiz koordinatasida bo'lishi kerak
@@ -2099,7 +2228,7 @@ test("toggle/reset/budjet: yaroqsiz budjet → 0 (o'chiq), reset standartga qayt
   useSettings.getState().reset();
   const r = useSettings.getState();
   assert.equal(r.showLabels, true);
-  assert.equal(r.quality, "high");
+  assert.equal(r.quality, "auto", "standart sifat — avto (S8-8)");
   assert.equal(r.budgetUsd, 0, "reset budjetni ham o'chiradi");
 });
 

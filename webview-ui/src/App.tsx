@@ -1,11 +1,12 @@
 import { Html, OrbitControls, OrthographicCamera } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { ACESFilmicToneMapping, SRGBColorSpace } from "three";
 import { budgetCrossing } from "./budget";
 import { useLayout } from "./layoutStore";
 import AgentAvatar from "./scene/AgentAvatar";
+import { clampTargetDelta, fitIsoView, groundStep } from "./scene/cameraFit";
 import { setActiveSeats, setPlacedRects } from "./scene/collision";
 import ConflictLinks from "./scene/ConflictLinks";
 import LabelDeclutter from "./scene/LabelDeclutter";
@@ -14,6 +15,7 @@ import { footprint } from "./scene/furniture";
 import OfficeDecor from "./scene/OfficeDecor";
 import { presenceOf } from "./scene/presence";
 import { clutterLevel } from "./scene/clutter";
+import { autoStep, FrameWindow, initialAuto, useAutoTier } from "./qualityAuto";
 import { dprFor, shadowEvery, shadowSignature, useSettings } from "./settings";
 import PlacedFurniture from "./scene/PlacedFurniture";
 import SeatMarkers from "./scene/SeatMarkers";
@@ -50,6 +52,24 @@ function PauseWhenHidden() {
       setFrameloop("always");
     };
   }, [setFrameloop]);
+  return null;
+}
+
+// Avto sifat (S8-8): har ~1 s o'rtacha kadr vaqtini o'lchab darajani tanlaydi
+// (qualityAuto.ts). Faqat "auto" sozlamasida ishlaydi; yashirin panel / pauza
+// kadrlari hisobga olinmaydi. Har yoqilganda "Yuqori"dan boshlaydi.
+function AutoQuality() {
+  const setTier = useAutoTier((s) => s.setTier);
+  const state = useRef(initialAuto());
+  const win = useRef(new FrameWindow());
+  useEffect(() => { setTier(state.current.tier); }, [setTier]);
+  useFrame((_, delta) => {
+    const now = performance.now();
+    const avg = win.current.push(delta * 1000, now);
+    if (avg == null) return;
+    state.current = autoStep(state.current, avg, now);
+    setTier(state.current.tier);
+  });
   return null;
 }
 
@@ -119,6 +139,60 @@ function FocusSpot({ el }: { el: React.RefObject<HTMLDivElement | null> }) {
     const y = (-_v.y * 0.5 + 0.5) * size.height;
     d.style.opacity = "1";
     d.style.background = `radial-gradient(circle at ${x.toFixed(0)}px ${y.toFixed(0)}px, rgba(0,0,0,0) 96px, rgba(0,0,0,0.66) 300px)`;
+  });
+  return null;
+}
+
+// Kamera kompozitsiyasi (S8-8): ofisni panel o'lchamiga sig'diradi — ochilganda va
+// panel o'lchami o'zgarganda (yon panel / pastki panel / to'liq ekran). Foydalanuvchi
+// kamerani o'zi qo'zg'atgach (aylantirish / zoom / surish) avtomatik sig'dirish
+// to'xtaydi — uning tanlagan ko'rinishi o'lcham o'zgarsa ham saqlanadi.
+// FPV'dan izometrikka qaytilganda kamera qayta yaratiladi → yana sig'diriladi.
+function CameraFit() {
+  const controls = useThree((s) => s.controls) as (THREE.EventDispatcher<{ start: object }> & { target: THREE.Vector3; minZoom: number; update(): void }) | null;
+  const camera = useThree((s) => s.camera);
+  const width = useThree((s) => s.size.width);
+  const height = useThree((s) => s.size.height);
+  const auto = useRef(true);
+  useEffect(() => {
+    if (!controls) return;
+    const stop = () => { auto.current = false; };
+    controls.addEventListener("start", stop);
+    return () => controls.removeEventListener("start", stop);
+  }, [controls]);
+  useLayoutEffect(() => {
+    if (!controls || !(camera instanceof THREE.OrthographicCamera)) return;
+    const fit = fitIsoView(width, height);
+    // Eng kichik zoom: ofis to'liq ko'rinadigan darajadan biroz pastgacha
+    // (tor panelda sig'dirish zoomi avvalgi qat'iy 12 dan kichik bo'ladi).
+    controls.minZoom = Math.min(12, fit.zoom * 0.85);
+    if (!auto.current) return;
+    camera.zoom = fit.zoom;
+    camera.position.set(...fit.position);
+    camera.updateProjectionMatrix();
+    controls.target.set(...fit.target);
+    controls.update();
+  }, [controls, camera, width, height]);
+  // Surishda nishon bino ichida qoladi. OrbitControls o'z useFrame'ida (−1
+  // ustuvorlik) yangilanadi; bu undan keyin ishlaydi. Nishon va kamera bir xil
+  // siljitiladi — ko'rish burchagi o'zgarmaydi, faqat chegaradan o'tmaydi.
+  // Avval nishon pol tekisligiga qaytariladi (ekran tekisligida surish uni
+  // yuqoriga ko'taradi), keyin x/z chegaralanadi.
+  const dir = useRef(new THREE.Vector3());
+  useFrame(() => {
+    if (!controls) return;
+    dir.current.subVectors(controls.target, camera.position).normalize();
+    const k = groundStep(controls.target.y, dir.current.y);
+    if (k !== 0) {
+      controls.target.addScaledVector(dir.current, k);
+      camera.position.addScaledVector(dir.current, k);
+    }
+    const { dx, dz } = clampTargetDelta(controls.target.x, controls.target.z);
+    if (dx === 0 && dz === 0) return;
+    controls.target.x += dx;
+    controls.target.z += dz;
+    camera.position.x += dx;
+    camera.position.z += dz;
   });
   return null;
 }
@@ -242,6 +316,8 @@ export default function App() {
   const setMoving = useOffice((s) => s.setMoving);
   const cameraMode = useOffice((s) => s.cameraMode);
   const quality = useSettings((s) => s.quality);
+  const autoTier = useAutoTier((s) => s.tier);
+  const tier = quality === "auto" ? autoTier : quality;
   const textMode = useSettings((s) => s.textMode);
   const focusEl = useRef<HTMLDivElement>(null);
 
@@ -299,19 +375,21 @@ export default function App() {
         // shadowMap.needsUpdate=true bo'lib, butun sahna soya o'tishida qayta
         // chizilardi (+ konsolda ogohlantirish). Ko'rinish o'zgarmaydi.
         shadows="percentage"
-        dpr={dprFor(quality)}
+        dpr={dprFor(tier)}
         // preserveDrawingBuffer — 📸 surat olish uchun shart (aks holda toDataURL
         // bo'sh kadr qaytaradi). Narxi kichik: bufer freym oxirida tozalanmaydi.
         gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance", toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
         onPointerMissed={() => { select(null); setMoving(null); }}
       >
-        <ShadowUpdater every={shadowEvery(quality)} />
+        {quality === "auto" && <AutoQuality />}
+        <ShadowUpdater every={shadowEvery(tier)} />
         <PauseWhenHidden />
         {/* Fon rangi Room ichidagi Daylight'da (kun/tun sikli) */}
         {cameraMode === "iso" ? (
           <>
             <OrthographicCamera makeDefault position={[34, 27, 34]} zoom={20} near={-300} far={800} />
             <OrbitControls makeDefault enabled={!dragging} target={[0, 0.8, 0]} enablePan minZoom={12} maxZoom={70} maxPolarAngle={Math.PI * 0.44} minPolarAngle={Math.PI * 0.18} />
+            <CameraFit />
             <CameraFollow />
             <FocusSpot el={focusEl} />
           </>

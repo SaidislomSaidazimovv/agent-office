@@ -6,19 +6,22 @@ import { persist } from "zustand/middleware";
 // QOIDA: bu yerdagi har bir sozlama HAQIQATAN biror narsani o'zgartiradi —
 // bezak tugma yo'q. Qayerga ulanishi izohda ko'rsatilgan.
 
-export type Quality = "high" | "low";
+/** Haqiqiy sifat darajasi. */
+export type QualityTier = "high" | "medium" | "low";
+/** Sozlama: daraja yoki "auto" — kadr vaqtiga qarab tanlanadi (qualityAuto.ts). */
+export type Quality = QualityTier | "auto";
 
 /** Sifat → piksel zichligi. Tejamkor: kamroq piksel = eng katta GPU yutug'i. */
-export function dprFor(q: Quality): number {
-  return q === "low" ? 0.7 : 1;
+export function dprFor(q: QualityTier): number {
+  return q === "low" ? 0.7 : q === "medium" ? 0.85 : 1;
 }
 /** Sifat → soya xaritasining ZAXIRA yangilanishi (necha freymda bir). Asosiy
  *  yangilanish hodisaga bog'liq (sahnadagi statik narsa o'zgarganda —
  *  App.tsx `ShadowUpdater`); bu faqat mayda harakatlarni (o'simlik barglari)
  *  vaqti-vaqti bilan yangilab turadi. Avval har 4 freymda butun sahna soya
  *  o'tishida qayta chizilardi (~+50% draw call). */
-export function shadowEvery(q: Quality): number {
-  return q === "low" ? 240 : 120;
+export function shadowEvery(q: QualityTier): number {
+  return q === "low" ? 240 : q === "medium" ? 180 : 120;
 }
 
 /** Soya xaritasini qayta chizishni talab qiladigan statik holat imzosi: har
@@ -44,7 +47,7 @@ export interface SettingsValues {
   budgetUsd: number;
   /** Bo'sh turgandagi mayda animatsiyalar + o'simlik tebranishi (HumanFigure, OfficeDecor). */
   reducedMotion: boolean;
-  /** Piksel zichligi + soya yangilanishi (App.tsx). */
+  /** Piksel zichligi + soya yangilanishi (App.tsx). "auto" — kadr vaqtiga qarab. */
   quality: Quality;
   /** Agent ustidagi rol yorlig'i (AgentAvatar). Ogohlantirish pufaklari baribir chiqadi. */
   showLabels: boolean;
@@ -71,7 +74,8 @@ export type BoolSetting = {
 const DEFAULTS: SettingsValues = {
   budgetUsd: 0,
   reducedMotion: prefersReducedMotion(),
-  quality: "high",
+  // Yangi foydalanuvchi (va "Standart") — avto. Saqlangan tanlov o'zgarmaydi.
+  quality: "auto",
   showLabels: true,
   wander: true,
   social: true,
