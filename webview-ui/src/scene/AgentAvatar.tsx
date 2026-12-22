@@ -370,10 +370,12 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
   // Ko'rsatiladigan yagona emotsiya (ustuvorlik bilan).
   const face = emoteFor({ meeting: emote, status: agent.status, stuck: agent.stuck, hot, timed });
   // ── Boshdagi qatlamlar ZINASI ────────────────────────────────
-  // Yorliq → ruxsat pufagi → "yordamchi yolladi" pufagi → emoji. Har biri
-  // pastdagisining ustidan chiqadi. Avval barchasi qat'iy balandlikda edi va
-  // ular bir-birini yopib qo'yardi (ruxsat pufagi rol yorlig'ini, 🙋 esa ruxsat
-  // pufagini). Tanlangan agentning yorlig'i balandroq — shuni ham hisobga olamiz.
+  // Yorliq → ruxsat pufagi → "yordamchi yolladi" pufagi → emoji, pastdan
+  // yuqoriga. Hammasi BITTA <Html> ichida, ekran fazosida (px) ustma-ust
+  // taxlanadi: avval har biri alohida dunyo balandligida (metrda) edi va
+  // ekrandagi oralig'i zoomga bog'liq bo'lib, umumiy ko'rinishda (~13 px)
+  // ruxsat pufagi yorliqni yarim yopardi. Endi oraliq har qanday zoomda 4 px.
+  // Yorliq yashirilsa (masofa / declutter), pufaklar uning o'rniga tushadi.
   // Yorliq va emotsiya ko'rinishi (S8-6): LabelDeclutter (sahnada bitta) har
   // ~100 ms hisoblaydi — uzoqda faqat tanlangan / e'tibor talab qilganlar,
   // yaqinda ham ekranda ustma-ust tushadigan yorliqlar yashiriladi.
@@ -396,10 +398,6 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
     };
   }, [agent.id]);
 
-  const labelTop = selected ? 2.55 : 2.28;
-  const permY = labelTop + 0.3;
-  const hireY = (agent.permission ? permY : labelTop) + 0.34;
-  const faceY = (hiring ? hireY : agent.permission ? permY : labelTop) + 0.52;
 
   return (
     <group ref={group} position={[sit.current.x, 0, sit.current.z]} onClick={(e) => { e.stopPropagation(); select(agent.id); }}>
@@ -446,15 +444,6 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
         />
       ))}
 
-      {/* Emotsiya — uchrashuv imo-ishorasi yoki holat belgisi (😖 🥵 🤔 😌).
-          Ustuvorlik emotes.ts'da; hech biri o'ylab topilmagan. */}
-      {/* Balandligi yorliq/pufaklarga qarab (faceY) — hech qachon ustma-ust tushmaydi. */}
-      {face && (
-        <Html position={[0, faceY, 0]} center style={{ pointerEvents: "none" }} zIndexRange={[20, 0]}>
-          {/* Boshida yashirin — LabelDeclutter birinchi hisobda ko'rsatadi (uzoqda paydo bo'lgan emotsiya bir kadr "milt etmasin") */}
-          <div ref={faceEl} style={{ display: "none", fontSize: 20, filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.5))" }}>{face}</div>
-        </Html>
-      )}
 
       {/* Fon vazifasi belgisi — kam bezovta, BARQAROR (emotedan farqli): agent
           run_in_background bilan bir narsa ishga tushirgan va u fonda ishlayapti.
@@ -474,25 +463,12 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
         </Html>
       )}
 
-      {/* "Sub-agent yolladi" pufagi — yollangan zahoti qisqa vaqt ko'rinadi */}
-      {hiring && (
-        <Html position={[0, hireY, 0]} center style={{ pointerEvents: "none" }} zIndexRange={[20, 0]}>
-          <div style={{ padding: "4px 10px", borderRadius: 12, background: "#ffd60a", color: "#1a1500", fontFamily: "system-ui", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,0.4)" }}>{t("bubble.subHire")}</div>
-        </Html>
-      )}
-
-      {/* Ruxsat pufagi */}
-      {agent.permission && (
-        <Html position={[0, permY, 0]} center style={{ pointerEvents: "none" }} zIndexRange={[20, 0]}>
-          <div style={{ padding: "4px 10px", borderRadius: 12, background: "#ff9f0a", color: "#1a1300", fontFamily: "system-ui", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,0.4)" }}>{t("bubble.permission")}</div>
-        </Html>
-      )}
-
       {/* Yorliq — tanlanganda to'liq, aks holda IXCHAM (ko'p agentda ustma-ust
           bo'lmasin: faqat nuqta + nom). Sozlamada o'chirilsa — ko'rinmaydi
           (ruxsat/sub-agent pufaklari esa signal, ular baribir chiqadi). */}
-      {showLabels && (
-      <Html position={[0, 1.98, 0]} center occlude={false} style={{ pointerEvents: "none" }} zIndexRange={selected ? [100, 0] : [10, 0]}>
+      <Html position={[0, 1.98, 0]} center occlude={false} style={{ pointerEvents: "none" }} zIndexRange={selected ? [100, 0] : agent.permission || hiring ? [20, 0] : [10, 0]}>
+       <div style={{ position: "relative" }}>
+        {showLabels && (
         <div ref={labelEl} style={{ display: "none" }}>
         {selected ? (
           <div style={{ padding: "3px 9px 5px", borderRadius: 8, minWidth: 92, background: "rgba(94,155,255,0.92)", border: `1px solid ${color}`, color: "#fff", fontFamily: "system-ui", fontSize: 12, whiteSpace: "nowrap", textAlign: "center" }}>
@@ -511,8 +487,27 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
           </div>
         )}
         </div>
+        )}
+        {/* Yorliq ustidagi pufaklar (pastdan yuqoriga) — yorliqqa 4 px oraliq. */}
+        <div style={{ position: "absolute", left: "50%", bottom: "100%", transform: "translateX(-50%)", paddingBottom: 4, display: "flex", flexDirection: "column-reverse", alignItems: "center", gap: 4 }}>
+          {/* Ruxsat pufagi */}
+          {agent.permission && (
+            <div style={{ padding: "4px 10px", borderRadius: 12, background: "#ff9f0a", color: "#1a1300", fontFamily: "system-ui", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,0.4)" }}>{t("bubble.permission")}</div>
+          )}
+          {/* "Sub-agent yolladi" pufagi — yollangan zahoti qisqa vaqt ko'rinadi */}
+          {hiring && (
+            <div style={{ padding: "4px 10px", borderRadius: 12, background: "#ffd60a", color: "#1a1500", fontFamily: "system-ui", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,0.4)" }}>{t("bubble.subHire")}</div>
+          )}
+          {/* Emotsiya — uchrashuv imo-ishorasi yoki holat belgisi (😖 🥵 🤔 😌).
+              Ustuvorlik emotes.ts'da; hech biri o'ylab topilmagan. Boshida
+              yashirin — LabelDeclutter birinchi hisobda ko'rsatadi (uzoqda
+              paydo bo'lgan emotsiya bir kadr "milt etmasin"). */}
+          {face && (
+            <div ref={faceEl} style={{ display: "none", fontSize: 20, lineHeight: 1, filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.5))" }}>{face}</div>
+          )}
+        </div>
+       </div>
       </Html>
-      )}
     </group>
   );
 }
