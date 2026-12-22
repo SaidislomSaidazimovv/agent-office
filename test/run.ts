@@ -30,6 +30,7 @@ import { compareSessions, dailyCost, dayStatFor, filterDaysByProject, grandTotal
 import { buildInsights, costSpike, editedFile, fileConflicts } from "../webview-ui/src/insights.js";
 import type { AgentView as AgentViewT } from "../webview-ui/src/store.js";
 import { dprFor, shadowEvery, shadowSignature, useSettings } from "../webview-ui/src/settings.js";
+import { autoStep, BACKOFF_START_MS, FrameWindow, GOOD_WINDOWS, initialAuto, PAUSE_MS, SLOW_WINDOWS, UP_TRIAL_MS } from "../webview-ui/src/qualityAuto.js";
 import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
@@ -1659,6 +1660,79 @@ test("sifat rejimi: tejamkor → past dpr + kamroq soya yangilanishi", () => {
   assert.ok(dprFor("low") < dprFor("medium") && dprFor("medium") < dprFor("high"), "o'rta: piksel zichligi oraliqda");
   assert.ok(shadowEvery("high") < shadowEvery("medium") && shadowEvery("medium") < shadowEvery("low"), "o'rta: soya yangilanishi oraliqda");
 });
+
+test("autoStep: uzoq sekin → bosqichma-bosqich pasayadi, eng pastda qoladi", () => {
+  let s = initialAuto();
+  let now = 0;
+  const feed = (ms: number, n: number) => { for (let i = 0; i < n; i++) { now += 1000; s = autoStep(s, ms, now); } };
+  assert.equal(s.tier, "high");
+  feed(40, SLOW_WINDOWS - 1);
+  assert.equal(s.tier, "high", "bir-ikki sekin oyna — hali pasaymaydi");
+  feed(40, 1);
+  assert.equal(s.tier, "medium", "ketma-ket sekin oynalar — bir daraja");
+  feed(40, SLOW_WINDOWS);
+  assert.equal(s.tier, "low");
+  feed(40, SLOW_WINDOWS * 3);
+  assert.equal(s.tier, "low", "eng pastdan pastga tushmaydi");
+});
+
+test("autoStep: oraliq oyna ketma-ketlikni uzadi; uzoq yaxshi → ko'tariladi", () => {
+  let s = { ...initialAuto(), tier: "low" as const };
+  let now = 100_000;
+  const feed = (ms: number, n: number) => { for (let i = 0; i < n; i++) { now += 1000; s = autoStep(s, ms, now); } };
+  feed(16, GOOD_WINDOWS - 1);
+  feed(21, 1); // oraliq (18–25 ms)
+  feed(16, GOOD_WINDOWS - 1);
+  assert.equal(s.tier, "low", "uzilgan ketma-ketlik — ko'tarilmaydi");
+  feed(16, 1);
+  assert.equal(s.tier, "medium", "ketma-ket yaxshi oynalar — bir daraja yuqori");
+  s = { ...initialAuto(), tier: "high" };
+  feed(30, SLOW_WINDOWS - 1);
+  feed(21, 1);
+  feed(30, SLOW_WINDOWS - 1);
+  assert.equal(s.tier, "high", "uzilgan sekin ketma-ketlik — pasaymaydi");
+});
+
+test("autoStep: muvaffaqiyatsiz ko'tarish keyingi ko'tarishni bloklaydi (muddat ikki baravar)", () => {
+  let s = { ...initialAuto(), tier: "medium" as const };
+  let now = 0;
+  const feed = (ms: number, n: number) => { for (let i = 0; i < n; i++) { now += 1000; s = autoStep(s, ms, now); } };
+  feed(16, GOOD_WINDOWS);
+  assert.equal(s.tier, "high", "ko'tarildi");
+  feed(40, SLOW_WINDOWS); // ko'tarilgach darrov sekin → muvaffaqiyatsiz
+  assert.equal(s.tier, "medium");
+  assert.equal(s.upBlockedUntil, now + BACKOFF_START_MS, "ko'tarish bloklandi");
+  feed(16, GOOD_WINDOWS);
+  assert.equal(s.tier, "medium", "blok davomida ko'tarilmaydi");
+  now = s.upBlockedUntil;
+  feed(16, 1);
+  assert.equal(s.tier, "high", "blokdan keyin darrov urinadi (yaxshi oynalar blok davomida ham sanalgan)");
+  feed(40, SLOW_WINDOWS);
+  assert.equal(s.upBlockedUntil, now + BACKOFF_START_MS * 2, "ikkinchi muvaffaqiyatsizlik — blok ikki baravar");
+  // Ko'tarishdan ancha keyin sekinlashish — muvaffaqiyatsizlik emas (blok qo'shilmaydi)
+  let q = { ...initialAuto(), tier: "medium" as const };
+  let t = 0;
+  for (let i = 0; i < GOOD_WINDOWS; i++) { t += 1000; q = autoStep(q, 16, t); }
+  t += UP_TRIAL_MS + 5000;
+  for (let i = 0; i < SLOW_WINDOWS; i++) { t += 1000; q = autoStep(q, 40, t); }
+  assert.equal(q.tier, "medium");
+  assert.equal(q.upBlockedUntil, 0, "kech sekinlashish — blok yo'q");
+});
+
+test("FrameWindow: ~1 s oynada o'rtacha; pauza tashlanadi, juda sekin kadrlar esa sanaladi", () => {
+  const w = new FrameWindow(1000);
+  let now = 0, out: number | null = null;
+  for (let i = 0; i < 60 && out == null; i++) { now += 20; out = w.push(20, now); }
+  assert.equal(out, 20, "o'rtacha kadr vaqti");
+  assert.equal(w.push(PAUSE_MS + 1, now + 5000), null, "uzun pauza — hisobga olinmaydi");
+  // Juda sekin, lekin haqiqiy kadrlar (~1 FPS) — hisobga olinadi (pasayish uchun)
+  const slow = new FrameWindow(1000);
+  let tt = 0, avg: number | null = null;
+  for (let i = 0; i < 5 && avg == null; i++) { tt += 800; avg = slow.push(800, tt); }
+  assert.equal(avg, 800, "sekin kadrlar o'rtachaga kiradi");
+  assert.equal(w.push(0, now + 5000), null, "nol — hisobga olinmaydi");
+  assert.equal(w.push(NaN, now + 5000), null, "NaN — hisobga olinmaydi");
+});
 test("ofis rejasi: xonalar qatorni bo'shliqsiz to'ldiradi, eshiklar xona ichida, devorlar eski qo'lda yozilgan to'siqlar bilan bir xil", () => {
   for (const side of ["top", "bottom"] as const) {
     const row = LAYOUT_ROOMS.filter((r) => r.side === side).sort((a, b) => a.x0 - b.x0);
@@ -2154,7 +2228,7 @@ test("toggle/reset/budjet: yaroqsiz budjet → 0 (o'chiq), reset standartga qayt
   useSettings.getState().reset();
   const r = useSettings.getState();
   assert.equal(r.showLabels, true);
-  assert.equal(r.quality, "high");
+  assert.equal(r.quality, "auto", "standart sifat — avto (S8-8)");
   assert.equal(r.budgetUsd, 0, "reset budjetni ham o'chiradi");
 });
 

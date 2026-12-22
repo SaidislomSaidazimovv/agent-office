@@ -15,6 +15,7 @@ import { footprint } from "./scene/furniture";
 import OfficeDecor from "./scene/OfficeDecor";
 import { presenceOf } from "./scene/presence";
 import { clutterLevel } from "./scene/clutter";
+import { autoStep, FrameWindow, initialAuto, useAutoTier } from "./qualityAuto";
 import { dprFor, shadowEvery, shadowSignature, useSettings } from "./settings";
 import PlacedFurniture from "./scene/PlacedFurniture";
 import SeatMarkers from "./scene/SeatMarkers";
@@ -51,6 +52,24 @@ function PauseWhenHidden() {
       setFrameloop("always");
     };
   }, [setFrameloop]);
+  return null;
+}
+
+// Avto sifat (S8-8): har ~1 s o'rtacha kadr vaqtini o'lchab darajani tanlaydi
+// (qualityAuto.ts). Faqat "auto" sozlamasida ishlaydi; yashirin panel / pauza
+// kadrlari hisobga olinmaydi. Har yoqilganda "Yuqori"dan boshlaydi.
+function AutoQuality() {
+  const setTier = useAutoTier((s) => s.setTier);
+  const state = useRef(initialAuto());
+  const win = useRef(new FrameWindow());
+  useEffect(() => { setTier(state.current.tier); }, [setTier]);
+  useFrame((_, delta) => {
+    const now = performance.now();
+    const avg = win.current.push(delta * 1000, now);
+    if (avg == null) return;
+    state.current = autoStep(state.current, avg, now);
+    setTier(state.current.tier);
+  });
   return null;
 }
 
@@ -297,6 +316,8 @@ export default function App() {
   const setMoving = useOffice((s) => s.setMoving);
   const cameraMode = useOffice((s) => s.cameraMode);
   const quality = useSettings((s) => s.quality);
+  const autoTier = useAutoTier((s) => s.tier);
+  const tier = quality === "auto" ? autoTier : quality;
   const textMode = useSettings((s) => s.textMode);
   const focusEl = useRef<HTMLDivElement>(null);
 
@@ -354,13 +375,14 @@ export default function App() {
         // shadowMap.needsUpdate=true bo'lib, butun sahna soya o'tishida qayta
         // chizilardi (+ konsolda ogohlantirish). Ko'rinish o'zgarmaydi.
         shadows="percentage"
-        dpr={dprFor(quality)}
+        dpr={dprFor(tier)}
         // preserveDrawingBuffer — 📸 surat olish uchun shart (aks holda toDataURL
         // bo'sh kadr qaytaradi). Narxi kichik: bufer freym oxirida tozalanmaydi.
         gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance", toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
         onPointerMissed={() => { select(null); setMoving(null); }}
       >
-        <ShadowUpdater every={shadowEvery(quality)} />
+        {quality === "auto" && <AutoQuality />}
+        <ShadowUpdater every={shadowEvery(tier)} />
         <PauseWhenHidden />
         {/* Fon rangi Room ichidagi Daylight'da (kun/tun sikli) */}
         {cameraMode === "iso" ? (
