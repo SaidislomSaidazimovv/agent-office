@@ -250,6 +250,74 @@ export const ROOM_FURNITURE: FurnitureItem[] = [
   { type: "beanBag", x: -1.2, z: 13.7, room: "lounge" },
 ];
 
+// ── Xona dekori — MA'LUMOT (S9-0) ──
+// Avval OfficeDecor JSX'ida qo'lda yozilgan edi — joylashuvni test qila olmasdik
+// (teskari divan, devordan uzoq javonlar shu sababli sezilmagan). Chizish endi
+// shu ro'yxatdan; joylar o'zgarmagan. To'siqlari hali furnitureRects()'dagi
+// qo'lda yozilgan to'rtburchaklarda (navigatsiya bir xil qolsin).
+export type DecorType =
+  | "serverRack" | "coolingUnit" | "kitchen" | "meetingTable" | "whiteboard" | "stall" | "sink"
+  | "bookshelf" | "readingTable" | "emptyDesk" | "plant" | "sofa" | "coffeeTable" | "painting" | "wallClock";
+
+export interface DecorItem {
+  type: DecorType;
+  x: number;
+  z: number;
+  /** Devordagi buyum balandligi (markazi). */
+  y?: number;
+  ry?: number;
+  room?: string;
+  /** Dumaloq stol radiusi. */
+  r?: number;
+  scale?: number;
+  /** Rang (rasm, divan). */
+  color?: string;
+}
+
+const RACK_XS = [-21, -19, -17, -15, -13, -11];
+
+export const ROOM_DECOR: DecorItem[] = [
+  // Server [-23,-9]: orqa qator devorga taqalgan, old qator yo'lakka qaragan
+  ...RACK_XS.map((x): DecorItem => ({ type: "serverRack", x, z: -15.4, room: "server" })),
+  ...RACK_XS.map((x): DecorItem => ({ type: "serverRack", x, z: -11, ry: Math.PI, room: "server" })),
+  { type: "coolingUnit", x: -22.6, z: -13, ry: Math.PI / 2, room: "server" },
+  // Oshxona [-9,-1]
+  { type: "kitchen", x: -5, z: -15.5, room: "kitchen" },
+  // Majlis [-1,8]
+  { type: "meetingTable", x: 3.5, z: -12.5, room: "meeting" },
+  { type: "whiteboard", x: 3.5, z: -15.82, room: "meeting" },
+  // Hojatxona [8,15]
+  { type: "stall", x: 9.8, z: -15, room: "bathroom" },
+  { type: "stall", x: 11.8, z: -15, room: "bathroom" },
+  { type: "sink", x: 13.6, z: -15.675, room: "bathroom" },
+  { type: "sink", x: 14.4, z: -15.675, room: "bathroom" },
+  // Shisha xona A [15,23]
+  { type: "meetingTable", x: 19, z: -12.8, r: 0.9, room: "glassA" },
+  // Kutubxona [-23,-11]
+  { type: "bookshelf", x: -21.5, z: 11, room: "library" },
+  { type: "bookshelf", x: -18.5, z: 11, room: "library" },
+  { type: "bookshelf", x: -15.5, z: 11, room: "library" },
+  { type: "readingTable", x: -13.5, z: 13, room: "library" },
+  // Fokus [-11,-3]
+  { type: "emptyDesk", x: -7, z: 14.5, ry: Math.PI, room: "focus" },
+  { type: "plant", x: -4, z: 15, scale: 1.0, room: "focus" },
+  // Dam olish [-3,7]
+  { type: "sofa", x: 2, z: 15, color: "#4a5568", room: "lounge" },
+  { type: "sofa", x: 5.5, z: 13, ry: -Math.PI / 2, color: "#556070", room: "lounge" },
+  { type: "coffeeTable", x: 2, z: 13, room: "lounge" },
+  // Shisha xona B [7,15] — ofis
+  { type: "emptyDesk", x: 9.5, z: 14.5, ry: Math.PI, room: "glassB" },
+  { type: "emptyDesk", x: 12.5, z: 14.5, ry: Math.PI, room: "glassB" },
+  // Shisha xona C [15,23] — majlis
+  { type: "meetingTable", x: 19, z: 13, r: 0.9, room: "glassC" },
+  // Devordagi rasmlar va soat (ochiq ofisga qaragan)
+  { type: "painting", x: -12, y: 1.6, z: -9.36, color: "#c85a3c" },
+  { type: "painting", x: 22.85, y: 1.7, z: 0, ry: -Math.PI / 2, color: "#3a7bc8" },
+  { type: "wallClock", x: -22.85, y: 2.35, z: -6, ry: Math.PI / 2 },
+  { type: "painting", x: -22.85, y: 1.6, z: 6, ry: Math.PI / 2, color: "#5a8c5a" },
+  { type: "painting", x: 22.85, y: 1.6, z: -6, ry: -Math.PI / 2, color: "#c8a03a" },
+];
+
 /** Buyum oyoq izi (aylanishni hisobga olgan AABB); to'siq bo'lmasa null. */
 export function itemRect(it: FurnitureItem): Rect | null {
   const fp = FOOTPRINT[it.type];

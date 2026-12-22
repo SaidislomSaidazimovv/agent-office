@@ -11,7 +11,7 @@ import { useDaylight } from "./daylight";
 import { ContactShade, type ShadeSet } from "./contactShade";
 import { type Key, translate, useLang } from "../i18n";
 import { baseboardBoxes, SIGN, signPlacements, thresholdBoxes } from "./architecture";
-import { BUILDING, CLUSTERS, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
+import { BUILDING, CLUSTERS, type DecorItem, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
 import { LightPools, type Pool } from "./lightPools";
 import { StaticBatch } from "./StaticBatch";
 import { FLOOR_TEX_SIZE, type FloorKind, floorGeometry, floorTexture } from "./textures";
@@ -989,6 +989,28 @@ function FurniturePiece({ it }: { it: FurnitureItem }) {
   }
 }
 
+/** Xona dekori (ROOM_DECOR) → komponent. */
+function DecorPiece({ it }: { it: DecorItem }) {
+  const p: V3 = [it.x, 0, it.z];
+  switch (it.type) {
+    case "serverRack": return <ServerRack p={p} ry={it.ry} />;
+    case "coolingUnit": return <CoolingUnit p={p} ry={it.ry} />;
+    case "kitchen": return <Kitchen p={p} ry={it.ry} />;
+    case "meetingTable": return <MeetingTable p={p} r={it.r} />;
+    case "whiteboard": return <Whiteboard p={p} ry={it.ry} />;
+    case "stall": return <Stall p={p} />;
+    case "sink": return <Sink p={p} ry={it.ry} />;
+    case "bookshelf": return <Bookshelf p={p} ry={it.ry} />;
+    case "readingTable": return <ReadingTable p={p} />;
+    case "emptyDesk": return <EmptyDesk p={p} ry={it.ry} />;
+    case "plant": return <Plant p={p} scale={it.scale} />;
+    case "sofa": return <Sofa p={p} ry={it.ry} c={it.color} />;
+    case "coffeeTable": return <CoffeeTable p={p} />;
+    case "painting": return <Painting p={[it.x, it.y ?? 1.6, it.z]} ry={it.ry} c={it.color ?? "#c85a3c"} />;
+    case "wallClock": return <WallClock p={[it.x, it.y ?? 2.35, it.z]} ry={it.ry} />;
+  }
+}
+
 // ── YANGI: server rack ──
 function ServerRack({ p, ry = 0 }: { p: V3; ry?: number }) {
   const lights = useMemo(() => {
@@ -1126,34 +1148,23 @@ export default function OfficeDecor() {
       {/* SERVER XONASI [-23,-9] */}
       <RoomFloor k="server" />
       <WallX x0={-23} x1={-9} z={-9.5} door={2.6} />
-      {[-21, -19, -17, -15, -13, -11].map((x) => <ServerRack key={x} p={[x, 0, -15.4]} />)}
-      {[-21, -19, -17, -15, -13, -11].map((x) => <ServerRack key={`b${x}`} p={[x, 0, -11]} ry={Math.PI} />)}
-      <CoolingUnit p={[-22.6, 0, -13]} ry={Math.PI / 2} />
 
       {/* OSHXONA [-9,-1] */}
       <RoomFloor k="kitchen" />
       <WallX x0={-9} x1={-1} z={-9.5} door={2} />
-      <Kitchen p={[-5, 0, -15.5]} />
 
       {/* MAJLIS [-1,8] */}
       <RoomFloor k="meeting" />
       <WallX x0={-1} x1={8} z={-9.5} door={2} />
-      <MeetingTable p={[3.5, 0, -12.5]} />
-      <Whiteboard p={[3.5, 0, -15.82]} />
       <AcousticPanels x={-1} zc={-12.75} felt="#2f3a44" wood="#a0784e" />
 
       {/* XOJATXONA [8,15] */}
       <RoomFloor k="bathroom" />
       <WallX x0={8} x1={15} z={-9.5} door={2} />
-      <Stall p={[9.8, 0, -15]} />
-      <Stall p={[11.8, 0, -15]} />
-      <Sink p={[13.6, 0, -15.675]} />
-      <Sink p={[14.4, 0, -15.675]} />
 
       {/* SHISHA XONA A [15,23] */}
       <RoomFloor k="glassA" />
       <GlassWallX x0={15} x1={23} z={-9.5} door={2} />
-      <MeetingTable p={[19, 0, -12.8]} r={0.9} />
 
       {/* ══════ PAST QATOR (z[9.5,16]) ══════ */}
       {[-11, -3, 7, 15].map((x) => <DividerZ key={`b${x}`} x={x} z0={9.5} z1={16} />)}
@@ -1161,34 +1172,24 @@ export default function OfficeDecor() {
       {/* KUTUBXONA [-23,-11] */}
       <RoomFloor k="library" />
       <WallX x0={-23} x1={-11} z={9.5} door={2.4} />
-      {[-21.5, -18.5, -15.5].map((x) => <Bookshelf key={`c${x}`} p={[x, 0, 11]} />)}
-      <ReadingTable p={[-13.5, 0, 13]} />
 
       {/* FOKUS [-11,-3] */}
       <RoomFloor k="focus" />
       <WallX x0={-11} x1={-3} z={9.5} door={2} />
-      <EmptyDesk p={[-7, 0, 14.5]} ry={Math.PI} />
-      <Plant p={[-4, 0, 15]} scale={1.0} />
       <AcousticPanels x={-11} zc={12.75} felt="#3a463c" wood="#b08a5e" />
 
       {/* DAM OLISH [-3,7] */}
       <RoomFloor k="lounge" />
       <WallX x0={-3} x1={7} z={9.5} door={2} />
-      <Sofa p={[2, 0, 15]} c="#4a5568" />
-      <Sofa p={[5.5, 0, 13]} ry={-Math.PI / 2} c="#556070" />
-      <CoffeeTable p={[2, 0, 13]} />
       {/* TV — chap devorda (ROOM_FURNITURE "wallTV"; ilgari bu yerda, divan ortida edi) */}
 
       {/* SHISHA XONA B [7,15] — ofis */}
       <RoomFloor k="glassB" />
       <GlassWallX x0={7} x1={15} z={9.5} door={2} />
-      <EmptyDesk p={[9.5, 0, 14.5]} ry={Math.PI} />
-      <EmptyDesk p={[12.5, 0, 14.5]} ry={Math.PI} />
 
       {/* SHISHA XONA C [15,23] — majlis */}
       <RoomFloor k="glassC" />
       <GlassWallX x0={15} x1={23} z={9.5} door={2} />
-      <MeetingTable p={[19, 0, 13]} r={0.9} />
 
       {/* ══════ MARKAZ — ochiq ish maydoni ══════ */}
       {/* Ochiq maydon mebeli — ofis rejasidan (OPEN_FURNITURE; to'siqlar ham shundan) */}
@@ -1197,16 +1198,13 @@ export default function OfficeDecor() {
       <RoomSigns />
       {/* Xona jihozlari — ofis rejasidan (ROOM_FURNITURE) */}
       {ROOM_FURNITURE.map((it, i) => <FurniturePiece key={`rf${i}`} it={it} />)}
+      {/* Xona dekori va devordagi rasmlar/soat — ofis rejasidan (ROOM_DECOR) */}
+      {ROOM_DECOR.map((it, i) => <DecorPiece key={`rd${i}`} it={it} />)}
       {/* Agent stollari 4 ta klasterda (officeLayout CLUSTERS → SEATS) —
           Workstation chizadi. Shift panellari markaziy zona va yon tomonlarda
           (klasterlar ustida osma chiziqli lampalar bor). */}
       {CEILING_PANELS.map((p) => <CeilingPanel key={p.join()} p={p} />)}
 
-      {/* Devor rasmlari */}
-      {/* Telefon kabinalari chap devorda — bu rasm ular orqasidan chiqib turardi;
-          server xonasi old devoriga (yo'lak tomoni, kameraga qaragan) ko'chdi. */}
-      <Painting p={[-12, 1.6, -9.36]} ry={0} c="#c85a3c" />
-      <Painting p={[22.85, 1.7, 0]} ry={-Math.PI / 2} c="#3a7bc8" />
       {/* Shift chiroqlari — ochiq ofis ustida (kechasi porlaydi) */}
       {PENDANTS.map((p) => <PendantLight key={p.join()} p={p} ry={Math.PI / 2} />)}
       {/* Stol klasterlari o'rtasidagi ajratkich ekranlar (o'rindiqlar Workstation'da) */}
@@ -1218,10 +1216,6 @@ export default function OfficeDecor() {
       {THRESHOLDS.map((b, i) => <Box key={`th${i}`} p={b.p} s={b.s} c="#9aa0a8" rough={0.35} />)}
       {/* Devor tagidagi kontakt qorong'iligi — BITTA mesh */}
       <ContactShade sets={SHADE_SETS} y={0.026} clip={INTERIOR} />
-      {/* Devor soati + qo'shimcha rasmlar (yon devorlarda, ochiq ofisga qaragan) */}
-      <WallClock p={[-22.85, 2.35, -6]} ry={Math.PI / 2} />
-      <Painting p={[-22.85, 1.6, 6]} ry={Math.PI / 2} c="#5a8c5a" />
-      <Painting p={[22.85, 1.6, -6]} ry={-Math.PI / 2} c="#c8a03a" />
 
       {/* Dekorativ gilamlar — xona mebeli ostida (yassi, yurishga xalaqit yo'q) */}
       <Rug p={[3, 0, 13.6]} w={5} d={3.6} c="#7d4a6b" accent="#a06a8c" />
