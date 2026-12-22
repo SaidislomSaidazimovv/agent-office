@@ -108,6 +108,12 @@ numbers are now the real ones.
   scene.
 - Walking agents' knees no longer bend backwards, and leaning in and nodding
   tilt forward instead of back.
+- The permission bubble no longer covers the agent's name label; label,
+  bubbles and emote now stack with a fixed gap at any zoom.
+- In a narrow panel the Edit / Inside / + Agent buttons move to their own row
+  instead of overlapping the toolbar.
+- The "office is empty" message sits on a dark card so it stays readable over
+  the floor.
 - **Cost was overstated about 2–3×.** Claude Code writes one transcript line
   per content block of a response, each repeating the same usage; every copy
   was counted. Each response is now counted once. Costs also use the current
