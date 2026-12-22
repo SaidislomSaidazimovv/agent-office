@@ -5,11 +5,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-The office learns to look ahead, speaks eight languages, and can hand you a
-report you can share — and its cost numbers are now the real ones.
+The 3D office is rebuilt from the floor up, the office learns to look ahead,
+speaks eight languages, and can hand you a report you can share — and its cost
+numbers are now the real ones.
 
 ### Added
 
+- **A rebuilt, fully furnished 3D office.** A larger floor plan with a server
+  room, kitchen, meeting rooms, restroom, library, focus room, lounge and glass
+  offices around an open floor: 24 desks in four bench clusters, phone booths,
+  lockers, a coffee corner, a printer, a collaboration area and a waiting area
+  at reception. Room signs beside every door follow your language. Up to 60
+  agents get a desk (extra desks appear only when they are taken); beyond that,
+  agents stand in the collaboration area.
+- **New characters.** Agents are smooth, semi-realistic figures instead of
+  blocky ones. Idle agents sit naturally — leaning back, checking a phone or
+  crossing their ankles — and shift posture every minute or two (not with
+  *Reduced motion* on).
+- **Light and materials.** A side-lit sun with real shadows, soft light pools
+  from the lamps at night, carpet, wood, tile and concrete floors, baseboards,
+  door frames, glass doors, and ceiling lights in first person.
+- **Medium and Auto quality.** Besides High and Saver there is now Medium, and
+  **Auto** (the default for new installs) picks the level from the frame rate
+  and shows which one it chose. A quality you already picked is kept.
 - **Richer history.** The history panel breaks cost down by model, switches the
   trend between days, weeks and months, and exports the daily history as CSV.
 - **Budget notification.** A one-time VS Code warning when the session crosses
@@ -51,6 +69,17 @@ report you can share — and its cost numbers are now the real ones.
 
 ### Changed
 
+- **The camera frames the whole office** to the panel's size, and panning
+  stops before the office leaves the view.
+- **Tidier labels.** When zoomed out, only the selected agent and agents that
+  need attention keep their name label; where labels would overlap, the
+  nearer one is shown.
+- **A much lighter 3D scene.** About 10× fewer draw calls per frame (8 agents
+  2,276 → 209, 24 agents 3,482 → 320), and the shadow map is redrawn only
+  when something in the room changes instead of every frame.
+- Furniture you placed that now overlaps the new floor plan is moved to the
+  nearest free spot when your layout loads; everything else stays where it
+  was.
 - **Hooks ask first.** On a new install the office asks once before adding
   hooks to your global `~/.claude/settings.json`; existing installs are
   unchanged. "Uninstall Claude Hooks" is now remembered instead of being undone
@@ -74,6 +103,11 @@ report you can share — and its cost numbers are now the real ones.
 
 ### Fixed
 
+- About 20 or more agents arriving at once (e.g. opening the panel on a busy
+  session) no longer throws a "Maximum update depth exceeded" error in the 3D
+  scene.
+- Walking agents' knees no longer bend backwards, and leaning in and nodding
+  tilt forward instead of back.
 - **Cost was overstated about 2–3×.** Claude Code writes one transcript line
   per content block of a response, each repeating the same usage; every copy
   was counted. Each response is now counted once. Costs also use the current
