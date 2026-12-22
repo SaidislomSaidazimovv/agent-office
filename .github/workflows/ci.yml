@@ -22,7 +22,7 @@ jobs:
       - name: Test
         run: npm test
 
-  # 3D perf check (draw calls vs scripts/perf-budget.json, +8% tolerance) in
+  # 3D perf check (runs with this workflow: PRs and pushes to main; draw calls vs scripts/perf-budget.json, +8% tolerance) in
   # headless Chrome with software rendering — counts only, FPS is not measured.
   perf:
     runs-on: ubuntu-latest
