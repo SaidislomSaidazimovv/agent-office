@@ -342,7 +342,7 @@ export default function Dashboard({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       style={{
-        position: "absolute", top: 52, right: 14, width: 560, maxWidth: "calc(100% - 28px)", maxHeight: "82vh", pointerEvents: "auto",
+        position: "absolute", top: "var(--hud-top, 52px)", right: 14, width: 560, maxWidth: "calc(100% - 28px)", maxHeight: "82vh", pointerEvents: "auto",
         // HUD ichida agent chip-bar'idan (DOM'da keyin keladi) yuqorida tursin.
         zIndex: 10,
         // Tarix/hikoya/hisobot paneli ichkarida `inset: 0` bilan turadi — asosiy

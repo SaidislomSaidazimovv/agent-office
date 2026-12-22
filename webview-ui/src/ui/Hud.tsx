@@ -113,16 +113,25 @@ export default function Hud() {
   const camBtnRef = useRef<HTMLDivElement>(null);
   const editBtnRef = useRef<HTMLDivElement>(null);
   const [dropBar, setDropBar] = useState(false);
+  // Juda tor panelda chap toolbarning o'zi o'ngdagi tugmalar (Edit / Inside /
+  // +Agent) tagiga yetib, ular ustma-ust tushardi. Shunda o'ng guruh chap
+  // toolbar OSTIDAGI qatorga tushadi (rightTop), agent-bar va o'ngdagi
+  // panellar (--hud-top) undan pastga suriladi. To'qnashuv faqat gorizontal
+  // o'lchanadi — tugmalar pastga tushsa ham shart o'zgarmaydi (tebranish yo'q).
+  const [rightTop, setRightTop] = useState<number | null>(null);
+  /** Yuqori qatorlar ostidagi birinchi bo'sh y (px): panellar va tushgan agent-bar shu yerdan. */
+  const hudTop = rightTop != null ? rightTop + 40 : 52;
   useLayoutEffect(() => {
     const check = () => {
-      const c = centerBarRef.current?.getBoundingClientRect();
-      if (!c || c.width === 0) return setDropBar(false);
+      const GAP = 8;
       const l = leftBarRef.current?.getBoundingClientRect();
       const rights = [camBtnRef, editBtnRef, menuRef]
         .map((r) => r.current?.getBoundingClientRect())
         .filter((r): r is DOMRect => !!r && r.width > 0);
       const rightEdge = rights.length ? Math.min(...rights.map((r) => r.left)) : Infinity;
-      const GAP = 8;
+      setRightTop(l && l.right + GAP > rightEdge ? Math.round(l.bottom + 6) : null);
+      const c = centerBarRef.current?.getBoundingClientRect();
+      if (!c || c.width === 0) return setDropBar(false);
       setDropBar((!!l && c.left < l.right + GAP) || c.right > rightEdge - GAP);
     };
     check();
@@ -228,7 +237,7 @@ export default function Hud() {
     // zIndex — HUD (paneller, dashboard, tour) 3D yorliqlardan DOIM yuqorida. drei
     // <Html> yorliqlari o'z z-index'ini oladi (barchasi ≤100 qilib cheklangan);
     // avval cheklanmaganlari 16 777 271 bilan dashboard ustiga chiqib qolardi.
-    <div style={{ position: "absolute", inset: 0, zIndex: 200, pointerEvents: "none", fontFamily: "system-ui, sans-serif", color: "#e8ecf2" }}>
+    <div style={{ position: "absolute", inset: 0, zIndex: 200, pointerEvents: "none", fontFamily: "system-ui, sans-serif", color: "#e8ecf2", ["--hud-top" as string]: `${hudTop}px` }}>
       {/* Klaviatura fokusi — barcha interaktiv elementlarda ko'rinadigan halqa. */}
       <style>{`
         button:focus-visible, input:focus-visible, label:focus-within, [tabindex]:focus-visible { outline: 2px solid #5e9bff; outline-offset: 2px; border-radius: 6px; }
@@ -236,7 +245,7 @@ export default function Hud() {
         button:active { transform: translateY(1px); }
       `}</style>
       {/* Yuqori panel */}
-      <div ref={leftBarRef} style={{ position: "absolute", top: 12, left: 14, display: "flex", alignItems: "center", gap: 10 }}>
+      <div ref={leftBarRef} style={{ position: "absolute", top: 12, left: 14, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", rowGap: 6, maxWidth: "calc(100% - 28px)" }}>
         <div style={{ fontWeight: 700, fontSize: 15, letterSpacing: "-0.01em" }}>🏢 Agent Office</div>
         <div style={{ fontSize: 12, opacity: 0.7 }}>
           {order.length} {t("hud.agents")}
@@ -336,7 +345,7 @@ export default function Hud() {
       {feed && (
         <div
           style={{
-            position: "absolute", top: 52, right: 14, width: 262, maxHeight: "62vh", pointerEvents: "auto",
+            position: "absolute", top: "var(--hud-top, 52px)", right: 14, width: 262, maxHeight: "62vh", pointerEvents: "auto",
             display: "flex", flexDirection: "column",
             background: "rgba(16,20,27,0.96)", border: "1px solid rgba(255,255,255,0.12)",
             borderRadius: 12, boxShadow: "0 8px 28px rgba(0,0,0,0.5)", overflow: "hidden",
@@ -367,7 +376,7 @@ export default function Hud() {
 
       {/* Yuqori agent-bar (namunadek — ismlar + status nuqta) + holat filtri */}
       {order.length > 0 && (
-        <div ref={centerBarRef} style={{ position: "absolute", top: dropBar ? 54 : 10, left: "50%", transform: "translateX(-50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 5, maxWidth: dropBar ? "calc(100% - 28px)" : "62vw", pointerEvents: "auto" }}>
+        <div ref={centerBarRef} style={{ position: "absolute", top: dropBar ? hudTop + 2 : 10, left: "50%", transform: "translateX(-50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 5, maxWidth: dropBar ? "calc(100% - 28px)" : "62vw", pointerEvents: "auto" }}>
           {/* Holat filtri — faqat ko'p agent bo'lganda (keraklilarini topish oson). */}
           {order.length >= 4 && (
             <div style={{ display: "flex", gap: 3, padding: 3, borderRadius: 20, background: "rgba(20,24,32,0.85)", border: "1px solid rgba(255,255,255,0.1)" }}>
@@ -431,7 +440,7 @@ export default function Hud() {
 
       {/* Kamera rejimi toggle — matn rejimida 3D yo'q, kamera ham yo'q */}
       {!textMode && (
-      <div ref={camBtnRef} style={{ position: "absolute", top: 12, right: 108, pointerEvents: "auto" }}>
+      <div ref={camBtnRef} style={{ position: "absolute", top: rightTop ?? 12, right: 108, pointerEvents: "auto" }}>
         <button
           onClick={() => setCameraMode(cameraMode === "iso" ? "fpv" : "iso")}
           aria-label={cameraMode === "iso" ? t("cam.insideTip") : t("cam.topTip")}
@@ -450,7 +459,7 @@ export default function Hud() {
 
       {/* Tahrirlash (Layout editor) toggle — faqat iso rejimda */}
       {!textMode && cameraMode === "iso" && (
-        <div ref={editBtnRef} style={{ position: "absolute", top: 12, right: 200, pointerEvents: "auto" }}>
+        <div ref={editBtnRef} style={{ position: "absolute", top: rightTop ?? 12, right: 200, pointerEvents: "auto" }}>
           <button
             onClick={() => setEditMode(!editMode)}
             aria-label={t("edit.tip")}
@@ -490,7 +499,7 @@ export default function Hud() {
       })()}
 
       {/* +Agent */}
-      <div ref={menuRef} style={{ position: "absolute", top: 12, right: 14, pointerEvents: "auto" }}>
+      <div ref={menuRef} style={{ position: "absolute", top: rightTop ?? 12, right: 14, pointerEvents: "auto" }}>
         <button
           onClick={() => setMenu((m) => !m)}
           title={t("agent.addTitle")}
@@ -565,12 +574,15 @@ export default function Hud() {
         )}
       </div>
 
-      {/* Bo'sh holat */}
+      {/* Bo'sh holat — to'q karta ustida: ofis endi panelni to'ldiradi va matn
+          och pol ustiga tushib, o'qilmay qolardi. */}
       {order.length === 0 && (
         <div
           style={{
             position: "absolute", left: "50%", top: "58%", transform: "translate(-50%,-50%)",
-            textAlign: "center", maxWidth: 340,
+            textAlign: "center", maxWidth: 340, padding: "14px 18px", borderRadius: 12,
+            background: "rgba(16,20,27,0.82)", border: "1px solid rgba(255,255,255,0.12)",
+            boxShadow: "0 6px 20px rgba(0,0,0,0.35)", pointerEvents: "none",
           }}
         >
           <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>{t("empty.title")}</div>
