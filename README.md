@@ -12,13 +12,13 @@
 
 <br/>
 
-<img style="width: 100%" src="https://raw.githubusercontent.com/SaidislomSaidazimovv/agent-office/main/media/office-iso.png" alt="Agent Office 3D banner"/>
+<img style="width: 100%" src="https://raw.githubusercontent.com/SaidislomSaidazimovv/agent-office/main/media/office-iso.png" alt="Agent Office 3D — the whole office from above with agents at their desks"/>
 
 ## Introduction
 
-**Agent Office 3D** turns your [Claude Code](https://claude.com/claude-code) sessions into an animated 3D office you can watch while you work. Every agent becomes a voxel character that sits at a desk and types while Claude is working, wanders the office when it's idle, and shows exactly what it's doing — the file it's reading, the command it's running, whether it's waiting on you, and how full its context window is.
+**Agent Office 3D** turns your [Claude Code](https://claude.com/claude-code) sessions into an animated 3D office you can watch while you work. Every session becomes a character that sits at a desk and types while Claude is working, rests or wanders the office when it's idle, and shows exactly what it's doing — the file it's reading, the command it's running, whether it's waiting on you, how full its context window is and what it costs.
 
-It **observes, never runs** Claude Code — no API key, no credentials, nothing to configure. It reads your local session transcripts (and, optionally, Claude Code Hooks) and renders the activity live in a panel next to your editor.
+It **observes, never runs** Claude Code — no API key, no credentials, nothing to configure. It reads your local session transcripts (and, optionally, Claude Code Hooks) and renders the activity live in a panel next to your editor. Nothing leaves your machine.
 
 > Inspired by [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) — but rebuilt from scratch with a full **3D office** instead of 2D pixel art.
 
@@ -26,28 +26,44 @@ It **observes, never runs** Claude Code — no API key, no credentials, nothing 
 <summary><b>Features</b></summary>
 <br/>
 <p align="center">
-    <img width="49%" src="https://raw.githubusercontent.com/SaidislomSaidazimovv/agent-office/main/media/office-rooms.png" alt="Multi-room office"/>
+    <img width="49%" src="https://raw.githubusercontent.com/SaidislomSaidazimovv/agent-office/main/media/office-rooms.png" alt="The office at dusk: desk clusters, server room, kitchen and lounge"/>
     &nbsp;
-    <img width="49%" src="https://raw.githubusercontent.com/SaidislomSaidazimovv/agent-office/main/media/office-fpv.png" alt="First-person walk-around"/>
+    <img width="49%" src="https://raw.githubusercontent.com/SaidislomSaidazimovv/agent-office/main/media/office-fpv.png" alt="First-person view between the desks"/>
 </p>
 </details>
 
 ## Highlights
 
-- 🧑‍💻 **Live agent characters** — one voxel character per Claude Code session. They sit and type while working, stand up and **wander the office** (through doors, into rooms) when idle, and return to their desk when you give them a task. Solid collision: characters and the camera never pass through walls, glass or furniture.
-- 🧑‍🎨 **Distinct, lively agents** — same-role agents look different (accessories + subtle colour shifts), idle agents head to **role-fitting rooms** (research → library, backend → server room, everyone → the kitchen for a break), stretch now and then, and their monitors glow in their status colour.
-- 🏢 **A whole company floor** — a large, fully-enclosed multi-room office with **modern furniture**: a server room, kitchen, meeting rooms, a library, a bathroom, a lounge, glass-walled rooms and an open work area — each a real room with walls, doors and its own floor.
-- 🎥 **Two camera modes** — an **isometric** observer view (near walls turn translucent so you can see in) and a **first-person** walk-around mode (`WASD` + mouse) to explore the office from inside.
-- 📊 **Rich status at a glance** — floating labels show the current tool and file (`Edit App.tsx`, `Read db.ts`, …), a colour-coded **context/token health-bar**, permission "🔔" bubbles, and a per-agent inspector. Labels stay compact for unselected agents so a crowded office never turns into a wall of text.
-- 🎯 **Model-aware context meter** — the token gauge sizes itself to the session's real context window, so **1M-context** sessions read correctly instead of pegging at 100%.
-- 🧩 **Sub-agents** — when an agent spawns a `Task`/`Agent` sub-agent, a "hiring" bubble pops up and a smaller helper character appears beside the parent (and the hire is logged in the activity feed).
-- 📊 **Session stats & activity feed** — the inspector tracks each agent's **turns, tool calls and active time**, and a 📜 feed logs recent events (tool runs, permission prompts, blocks, sub-agent hires, join/leave).
-- 🎨 **Office themes** — five one-click palettes (Warm, Cool, Night, Forest, Rose) recolour the floor and walls, alongside the per-item furniture and floor/wall colour pickers.
-- ♿ **Keyboard & accessibility** — arrow keys cycle the selected agent (Esc deselects), controls show a focus outline, and buttons carry ARIA labels.
-- 🔔 **Sound + native notifications** — subtle chimes when a turn finishes or a permission is requested (with a one-click mute), plus VS Code toasts when an agent needs you while the panel is hidden.
-- 🔌 **Two detection paths, clearly labelled** — reliable **Claude Code Hooks** plus a **JSONL transcript** fallback. A badge in the top bar shows whether this window has the live **🔗 Hook** stream or is on the **📄 JSONL** fallback.
-- 🪑 **Layout editor** — an ✏️ edit mode to place, drag, rotate and delete furniture on a grid, recolour the floor, undo/redo, and export/import the layout as JSON. Layouts persist to `~/.agent-office/layout.json` and are shared with the standalone viewer.
-- 🌐 **Standalone browser viewer** — run `node dist/cli.js` from a source build to watch the same 3D office in any browser at `http://localhost:3100`, no VS Code required. It reuses the hook/JSONL detection and the shared layout.
+### A living office
+
+- 🏢 **A whole company floor** — an open floor with 24 desks in four bench clusters, surrounded by a server room, kitchen, meeting rooms, restroom, library, focus room, lounge and glass offices, plus phone booths, lockers, a coffee corner, a printer and a waiting area at reception. Room signs follow your language. Up to 60 agents get a desk; beyond that they stand in the collaboration area.
+- 🧑‍💻 **Live characters** — one per Claude Code session. They sit and type while working; idle ones lean back, check a phone or cross their ankles, and (with wandering on) walk through the doors to rooms that fit their role — research to the library, backend to the server room, everyone to the kitchen for a break. Solid collision: nobody walks through walls, glass or furniture.
+- 🎭 **Roles you can tell apart** — headphones, glasses, a cap or a beanie per role, a signature item on each desk (a rubber duck for backend, a book stack for research…), and small per-agent variation so two agents in the same role still look different.
+- 🌗 **Light that follows the day** — a side-lit sun with real shadows that starts at your current hour; at night the lamps cast pools of light, monitors glow and the server room, kitchen and library light up.
+- 🎥 **Two camera modes** — an **isometric** view that frames the whole office to your panel (near walls turn see-through) and a **first-person** walk-around (`WASD` + mouse).
+- 🎨 **Make it yours** — nine one-click office styles, and a ✏️ layout editor to place, drag, rotate and delete furniture on a grid and recolour the floor and walls, with undo/redo and JSON export/import.
+
+### Watching the work
+
+- 📊 **Status at a glance** — every agent's colour, label and monitor show the real tool and file (`Edit App.tsx`, `Bash npm test`…), permission requests get a bubble, and emotes have a cause: 😖 a tool failed · 🥵 context above 85% · 🤔 25 s+ of thinking · 😌 a work burst just ended · 🙋 an approval waiting 3+ minutes.
+- 🎯 **Model-aware context meter** — the token gauge sizes itself to the session's real context window, so **1M-context** sessions read correctly.
+- 🧩 **Sub-agents** — when an agent spawns a `Task`/`Agent` sub-agent, a helper character appears beside it labelled with its real type, and the inspector draws the parent-and-helpers tree.
+- ⚠️ **What one session can't see** — two agents editing the same file light up as a conflict; the office also flags possible loops, blocked agents and the reason, agents running with `--dangerously-skip-permissions` (🔓) and background tasks.
+- 🔎 **Find and follow** — search agents (🔍 or `/`), filter by status, cycle with the arrow keys, name agents, correct a detected role, pin one to the status bar with its live cost, hear a soft chime when a turn finishes or a permission is requested (one-click mute), and get a VS Code notification when an agent needs you while the panel is hidden.
+
+### Cost, history and reports
+
+- 📈 **Analytics dashboard** — cost over time, by role and by model, per-agent efficiency, tool usage, prompt-cache savings and a spend-rate forecast, led by insights computed from measured state — no AI, nothing invented.
+- 💸 **Budget** — set a limit and the office warns you (amber at 80%, red past it, one VS Code warning). It only warns; it never stops an agent.
+- 🕰️ **History** — a local per-day record of cost and tokens with day/week/month trends, a per-project drill-down, session-to-session comparison and CSV export.
+- 📝 **Share a session** — a Markdown report, a readable session story, a self-contained HTML report, a PNG snapshot or a short WebM clip. Saved only where you choose.
+
+### Comfortable everywhere
+
+- 🌍 **Eight languages** — English, Uzbek, Russian, Turkish, Japanese, Chinese, Korean and French.
+- ⚙️ **Runs light** — **Auto** quality picks High, Medium or Saver from your frame rate; reduced motion, focus mode and a 📋 text mode for keyboard and screen-reader use.
+- 🔌 **Two detection paths, clearly labelled** — reliable **Claude Code Hooks** plus a **JSONL transcript** fallback; a badge shows which one this window is using, and with several VS Code windows each session reaches the window whose folder it belongs to.
+- 🌐 **Standalone browser viewer** — run `node dist/cli.js` from a source build to watch the same office in any browser at `http://localhost:3100`.
 
 ### Status at a glance
 
@@ -60,7 +76,7 @@ Every character's colour and label reflect what the agent is actually doing:
 | 🟡 | **Collab** | orchestrating sub-agents |
 | 🟠 | **Review** | waiting on you — a permission prompt or your input |
 | 🔴 | **Blocked** | an error occurred (failed tool / API error) — needs attention |
-| ⚪ | **Idle** | done — up and wandering the office |
+| ⚪ | **Idle** | done — resting at the desk or wandering the office |
 
 ## How It Works
 
@@ -111,7 +127,19 @@ Then reload the window (`Ctrl+Shift+P` → *Developer: Reload Window*).
 3. Give Claude a task and watch the character work; when it finishes, it gets up and wanders the office.
 4. Toggle **🚶 Inside / 🔭 Top** to switch between the first-person and isometric camera. In first-person: click to look, `WASD` to walk, `Esc` to exit.
 5. Click a character to open its inspector (task, tokens, **Terminal** / **Close**).
-6. The top bar shows the detection mode (**🔗 Hook** / **📄 JSONL**) and a **🔊** sound toggle.
+6. The top bar shows the detection mode (**🔗 Hook** / **📄 JSONL**); **📊** opens the analytics, **⚙** the settings (language, quality, budget, style).
+
+### Commands
+
+| Command | What it does |
+| ------- | ------------ |
+| `Agent Office: Show Panel` | Open the office. |
+| `Agent Office: Focus Agent…` | Pick an agent and jump to it. |
+| `Agent Office: Pin Agent to Status Bar…` | Keep one agent and its live cost in the status bar. |
+| `Agent Office: Open Analytics` | Open the analytics dashboard. |
+| `Agent Office: Export Session Report…` | Save the session as HTML or Markdown. |
+| `Agent Office: Install Claude Hooks` / `Uninstall Claude Hooks` | Add or remove the hook in `~/.claude/settings.json`. |
+| `Agent Office: Show Diagnostics` | Open the extension's log in the Output panel. |
 
 ### Settings
 
@@ -120,6 +148,7 @@ Then reload the window (`Ctrl+Shift+P` → *Developer: Reload Window*).
 | `agent-office.hooksEnabled` | `true` | Use Claude Code Hooks for reliable detection. On a new install the office asks once before adding a hook to `~/.claude/settings.json`; **Agent Office: Uninstall Claude Hooks** removes it for good, and uninstalling the extension cleans it up. |
 | `agent-office.notifications` | `true` | Show a VS Code toast when an agent needs permission (or has waited 3+ minutes) while the panel is hidden. |
 | `agent-office.notifyOnErrors` | `false` | Also toast every failed tool call (the office always shows it in red with the reason). |
+| `agent-office.statusBar` | `true` | Show the agent count and who needs your attention in the status bar, even when the panel is closed. |
 | `agent-office.autoShowPanel` | `false` | Open the panel automatically on startup. |
 | `agent-office.autoSpawnAgent` | `false` | Spawn one agent on startup if none are running. |
 
