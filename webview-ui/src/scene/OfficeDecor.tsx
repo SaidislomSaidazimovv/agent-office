@@ -11,7 +11,7 @@ import { useDaylight } from "./daylight";
 import { ContactShade, type ShadeSet } from "./contactShade";
 import { type Key, translate, useLang } from "../i18n";
 import { baseboardBoxes, SIGN, signPlacements, thresholdBoxes } from "./architecture";
-import { BUILDING, CLUSTERS, type DecorItem, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
+import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, type RoomDef, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
 import { LightPools, type Pool } from "./lightPools";
 import { StaticBatch } from "./StaticBatch";
 import { FLOOR_TEX_SIZE, type FloorKind, floorGeometry, floorTexture } from "./textures";
@@ -65,19 +65,23 @@ function Rug({ p, w, d, c = "#9c4a38", accent = "#c1735c" }: { p: V3; w: number;
 }
 
 // Devor (X bo'ylab) — eshik + ramka + tavaqa.
-// Eshik HAR DOIM markaziy yo'lak (tashqi) tomonga ochiladi: yo'nalish z'dan
-// hisoblanadi — yuqori xonalar (z<0) +z ga, pastki xonalar (z>0) −z ga.
-function WallX({ x0, x1, z, door = 2 }: { x0: number; x1: number; z: number; door?: number }) {
-  const cx = (x0 + x1) / 2;
-  const seg = Math.max(0.01, (x1 - x0 - door) / 2);
+// Eshik HAR DOIM markaziy yo'lak (tashqi) tomonga ochiladi — tavaqa geometriyasi
+// ofis rejasidan (doorLeaf): yuqori xonalar (z<0) +z ga, pastki xonalar −z ga.
+function WallX({ room }: { room: RoomDef }) {
+  const { front: z } = roomZ(room);
+  const { x0, x1, doorW: door } = room;
+  const cx = room.doorX;
+  const segL = Math.max(0.01, cx - door / 2 - x0);
+  const segR = Math.max(0.01, x1 - (cx + door / 2));
   const wc = useLayout((s) => s.wallColor) ?? WALL_C; // mavzu devor rangi
-  const swing = z < 0 ? 1 : -1; // markazga (yo'lakka) ochilsin
-  const W = door * 0.94; // tavaqa eni — teshik eniga mos (deyarli to'ldiradi)
+  const leaf = doorLeaf(room);
+  const swing = leaf.swing;
+  const W = leaf.w; // tavaqa eni — teshik eniga mos (deyarli to'ldiradi)
   const openH = WALL_H - 0.3; // teshik balandligi (pol → lintel)
   return (
     <group>
-      <Box p={[cx - (door / 2 + seg / 2), WALL_H / 2, z]} s={[seg, WALL_H, WALL_T]} c={wc} />
-      <Box p={[cx + (door / 2 + seg / 2), WALL_H / 2, z]} s={[seg, WALL_H, WALL_T]} c={wc} />
+      <Box p={[cx - (door / 2 + segL / 2), WALL_H / 2, z]} s={[segL, WALL_H, WALL_T]} c={wc} />
+      <Box p={[cx + (door / 2 + segR / 2), WALL_H / 2, z]} s={[segR, WALL_H, WALL_T]} c={wc} />
       <Box p={[cx, WALL_H - 0.15, z]} s={[door, 0.3, WALL_T]} c={wc} />
       <Box p={[cx - door / 2, openH / 2, z]} s={[0.1, openH, WALL_T + 0.06]} c={FRAME} />
       <Box p={[cx + door / 2, openH / 2, z]} s={[0.1, openH, WALL_T + 0.06]} c={FRAME} />
@@ -86,7 +90,7 @@ function WallX({ x0, x1, z, door = 2 }: { x0: number; x1: number; z: number; doo
       {/* Tavaqa deyarli tekis ochiladi (devorga taqaladi) — yo'lakka chiqib
           turmaydi, agent undan "arvohdek" o'tmaydi. Yo'lak tomon 0.1 siljigan
           (devor bilan z-fight bo'lmasin). */}
-      <group position={[cx - door / 2, openH / 2, z + 0.1 * swing]} rotation={[0, -2.8 * swing, 0]}>
+      <group position={[leaf.hx, openH / 2, leaf.hz]} rotation={[0, leaf.ry, 0]}>
         <mesh position={[W / 2, 0, 0]} castShadow>
           <boxGeometry args={[W, openH - 0.04, 0.05]} />
           <meshStandardMaterial color={DOORW} roughness={0.5} metalness={0.2} />
@@ -141,23 +145,27 @@ function GlassPanel({ p, s, full = true }: { p: V3; s: V3; full?: boolean }) {
     </group>
   );
 }
-function GlassWallX({ x0, x1, z, door = 2 }: { x0: number; x1: number; z: number; door?: number }) {
-  const cx = (x0 + x1) / 2;
-  const seg = Math.max(0.01, (x1 - x0 - door) / 2);
+function GlassWallX({ room }: { room: RoomDef }) {
+  const { front: z } = roomZ(room);
+  const { x0, x1, doorW: door } = room;
+  const cx = room.doorX;
+  const segL = Math.max(0.01, cx - door / 2 - x0);
+  const segR = Math.max(0.01, x1 - (cx + door / 2));
   const openH = WALL_H - 0.3;
-  const swing = z < 0 ? 1 : -1; // markazga (yo'lakka) ochilsin — WallX bilan bir xil
-  const W = door * 0.94;
+  const leaf = doorLeaf(room); // WallX bilan bir xil (yo'lakka ochiladi)
+  const swing = leaf.swing;
+  const W = leaf.w;
   return (
     <group>
-      <GlassPanel p={[cx - (door / 2 + seg / 2), WALL_H / 2, z]} s={[seg, WALL_H, 0.08]} />
-      <GlassPanel p={[cx + (door / 2 + seg / 2), WALL_H / 2, z]} s={[seg, WALL_H, 0.08]} />
+      <GlassPanel p={[cx - (door / 2 + segL / 2), WALL_H / 2, z]} s={[segL, WALL_H, 0.08]} />
+      <GlassPanel p={[cx + (door / 2 + segR / 2), WALL_H / 2, z]} s={[segR, WALL_H, 0.08]} />
       <Box p={[cx - door / 2, openH / 2, z]} s={[0.1, openH, 0.14]} c={FRAME} />
       <Box p={[cx + door / 2, openH / 2, z]} s={[0.1, openH, 0.14]} c={FRAME} />
       {/* Eshik ustidagi shisha (transom) va rom tepasi */}
       <GlassPanel p={[cx, openH + 0.15, z]} s={[door, 0.3, 0.08]} full={false} />
       <Box p={[cx, openH + 0.03, z]} s={[door + 0.1, 0.06, 0.14]} c={FRAME} />
       {/* Oynali eshik tavaqasi (S8-4) — ingichka rom + shisha, deyarli tekis ochilgan */}
-      <group position={[cx - door / 2, openH / 2, z + 0.1 * swing]} rotation={[0, -2.8 * swing, 0]}>
+      <group position={[leaf.hx, openH / 2, leaf.hz]} rotation={[0, leaf.ry, 0]}>
         <mesh position={[W / 2, 0, 0]}>
           <boxGeometry args={[W - 0.08, openH - 0.12, 0.02]} />
           <meshStandardMaterial color="#bfe0ff" transparent opacity={0.18} roughness={0.08} metalness={0.1} />
@@ -1141,55 +1149,47 @@ export default function OfficeDecor() {
   const wallColor = useLayout((st) => st.wallColor);
   return (
     <StaticBatch deps={[wallColor]}>
+      {/* Xonalarning old devorlari eshik bilan — ofis rejasidan (ROOMS) */}
+      {ROOMS.map((r) => (r.glass ? <GlassWallX key={r.key} room={r} /> : <WallX key={r.key} room={r} />))}
       {/* ══════ YUQORI QATOR (z[-16,-9.5]) ══════ */}
       {/* Dividerlar */}
       {[-9, -1, 8, 15].map((x) => <DividerZ key={x} x={x} z0={-16} z1={-9.5} />)}
 
       {/* SERVER XONASI [-23,-9] */}
       <RoomFloor k="server" />
-      <WallX x0={-23} x1={-9} z={-9.5} door={2.6} />
 
       {/* OSHXONA [-9,-1] */}
       <RoomFloor k="kitchen" />
-      <WallX x0={-9} x1={-1} z={-9.5} door={2} />
 
       {/* MAJLIS [-1,8] */}
       <RoomFloor k="meeting" />
-      <WallX x0={-1} x1={8} z={-9.5} door={2} />
       <AcousticPanels x={-1} zc={-12.75} felt="#2f3a44" wood="#a0784e" />
 
       {/* XOJATXONA [8,15] */}
       <RoomFloor k="bathroom" />
-      <WallX x0={8} x1={15} z={-9.5} door={2} />
 
       {/* SHISHA XONA A [15,23] */}
       <RoomFloor k="glassA" />
-      <GlassWallX x0={15} x1={23} z={-9.5} door={2} />
 
       {/* ══════ PAST QATOR (z[9.5,16]) ══════ */}
       {[-11, -3, 7, 15].map((x) => <DividerZ key={`b${x}`} x={x} z0={9.5} z1={16} />)}
 
       {/* KUTUBXONA [-23,-11] */}
       <RoomFloor k="library" />
-      <WallX x0={-23} x1={-11} z={9.5} door={2.4} />
 
       {/* FOKUS [-11,-3] */}
       <RoomFloor k="focus" />
-      <WallX x0={-11} x1={-3} z={9.5} door={2} />
       <AcousticPanels x={-11} zc={12.75} felt="#3a463c" wood="#b08a5e" />
 
       {/* DAM OLISH [-3,7] */}
       <RoomFloor k="lounge" />
-      <WallX x0={-3} x1={7} z={9.5} door={2} />
       {/* TV — chap devorda (ROOM_FURNITURE "wallTV"; ilgari bu yerda, divan ortida edi) */}
 
       {/* SHISHA XONA B [7,15] — ofis */}
       <RoomFloor k="glassB" />
-      <GlassWallX x0={7} x1={15} z={9.5} door={2} />
 
       {/* SHISHA XONA C [15,23] — majlis */}
       <RoomFloor k="glassC" />
-      <GlassWallX x0={15} x1={23} z={9.5} door={2} />
 
       {/* ══════ MARKAZ — ochiq ish maydoni ══════ */}
       {/* Ochiq maydon mebeli — ofis rejasidan (OPEN_FURNITURE; to'siqlar ham shundan) */}

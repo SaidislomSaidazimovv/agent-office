@@ -83,6 +83,22 @@ export function roomZ(r: RoomDef): { z0: number; z1: number; front: number } {
   return r.side === "top" ? { z0: -half, z1: -ROOM_LINE, front: -ROOM_LINE } : { z0: ROOM_LINE, z1: half, front: ROOM_LINE };
 }
 
+/** Eshik tavaqasi (S9-0): sharnir eshik teshigining chap chetida, tavaqa yo'lak
+ *  tomonga ~160° ochilib devor yonida yotadi (devor bilan z-fight bo'lmasin —
+ *  yo'lak tomonga `offset` siljigan). WallX/GlassWallX shu qiymatlardan chizadi,
+ *  test esa tavaqa mebelga urilmasligini tekshiradi. */
+export const DOOR_LEAF = { openRad: 2.8, widthFrac: 0.94, offset: 0.1 } as const;
+export function doorLeaf(r: RoomDef): { hx: number; hz: number; ry: number; w: number; swing: 1 | -1; ex: number; ez: number } {
+  const { front } = roomZ(r);
+  const swing = front < 0 ? 1 : -1; // markazga (yo'lakka) ochilsin
+  const w = r.doorW * DOOR_LEAF.widthFrac;
+  const hx = r.doorX - r.doorW / 2;
+  const hz = front + DOOR_LEAF.offset * swing;
+  const ry = -DOOR_LEAF.openRad * swing;
+  // Tavaqaning lokal +x yo'nalishi Y o'qi atrofida ry ga aylangan: (cos ry, −sin ry)
+  return { hx, hz, ry, w, swing, ex: hx + w * Math.cos(ry), ez: hz - w * Math.sin(ry) };
+}
+
 /** Bir qatordagi qo'shni xonalar orasidagi bo'luvchilar (x koordinatalari). */
 export function dividerXs(side: "top" | "bottom"): number[] {
   const row = ROOMS.filter((r) => r.side === side).sort((a, b) => a.x0 - b.x0);
