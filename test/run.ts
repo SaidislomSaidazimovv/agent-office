@@ -42,6 +42,7 @@ import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layo
 import { declutterLabels, LABEL_DIST, LABEL_ZOOM, labelVisible, needsAttention } from "../webview-ui/src/scene/labelVisibility.js";
 import { bindPosition, BONES, buildBones, buildHumanGeometry, humanGeometry } from "../webview-ui/src/scene/humanRig.js";
 import { ROLE_PRESETS } from "../webview-ui/src/scene/roles.js";
+import { buildingCorners, fitIsoView, projectIso, TARGET_Y, VIEW_INSETS } from "../webview-ui/src/scene/cameraFit.js";
 import { EDGES, NODES, nearestNode, pathBetween } from "../webview-ui/src/scene/nav.js";
 import { blocked, setActiveSeats } from "../webview-ui/src/scene/collision.js";
 import { CLUTTER_TIERS, clutterLevel, MAX_CLUTTER } from "../webview-ui/src/scene/clutter.js";
@@ -2030,6 +2031,33 @@ test("humanGeometry: bir xil ko'rinish — bitta umumiy geometriya; LOD low yeng
   const s = ROLE_PRESETS.backend;
   assert.equal(humanGeometry({ ...s }, "high"), humanGeometry({ ...s }, "high"), "kesh qiymat bo'yicha");
   assert.ok(humanGeometry(s, "low").getAttribute("position").count < humanGeometry(s, "high").getAttribute("position").count);
+});
+
+test("cameraFit: ofis har panel o'lchamida foydalanish maydoniga to'liq sig'adi", () => {
+  for (const [w, h] of [[1400, 900], [900, 900], [520, 900], [1400, 420], [360, 640]]) {
+    const fit = fitIsoView(w, h);
+    assert.ok(Number.isFinite(fit.zoom) && fit.zoom > 0, `${w}x${h}: zoom`);
+    const pts = buildingCorners().map((c) => projectIso(c, fit, w, h));
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const e = 0.5; // px
+    assert.ok(Math.min(...xs) >= VIEW_INSETS.side - e && Math.max(...xs) <= w - VIEW_INSETS.side + e, `${w}x${h}: gorizontal sig'adi`);
+    assert.ok(Math.min(...ys) >= VIEW_INSETS.top - e && Math.max(...ys) <= h - VIEW_INSETS.bottom + e, `${w}x${h}: vertikal sig'adi`);
+    // Kamida bir o'q bo'yicha maydonni to'ldiradi (bo'sh joy isrof qilinmaydi)
+    const fillX = (Math.max(...xs) - Math.min(...xs)) / (w - 2 * VIEW_INSETS.side);
+    const fillY = (Math.max(...ys) - Math.min(...ys)) / (h - VIEW_INSETS.top - VIEW_INSETS.bottom);
+    assert.ok(Math.max(fillX, fillY) > 0.999, `${w}x${h}: maydon to'ldirildi (${fillX.toFixed(3)}, ${fillY.toFixed(3)})`);
+    assert.ok(Math.abs(fit.target[1] - TARGET_Y) < 1e-9, "nishon pol ustida");
+  }
+});
+
+test("cameraFit: tor panelda kichikroq zoom; bino markazi maydon o'rtasida", () => {
+  assert.ok(fitIsoView(520, 900).zoom < fitIsoView(1400, 900).zoom);
+  const w = 1400, h = 900, fit = fitIsoView(w, h);
+  const pts = buildingCorners().map((c) => projectIso(c, fit, w, h));
+  const cx = (Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2;
+  const cy = (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2;
+  assert.ok(Math.abs(cx - w / 2) < 0.5, `gorizontal markaz ${cx}`);
+  assert.ok(Math.abs(cy - (VIEW_INSETS.top + (h - VIEW_INSETS.bottom)) / 2) < 0.5, `vertikal markaz ${cy}`);
 });
 
 test("statik birlashtirish: bir xil xususiyatli mesh'lar bitta bo'ladi, rang vertex'da; dinamik/shaffof/teksturali chetda; unbatch qaytaradi", () => {
