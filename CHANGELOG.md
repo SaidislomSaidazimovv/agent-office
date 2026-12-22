@@ -3,7 +3,7 @@
 All notable changes to **Agent Office 3D** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.1.7] — 2026-12-22
 
 The 3D office is rebuilt from the floor up, the office learns to look ahead,
 speaks eight languages, and can hand you a report you can share — and its cost
@@ -476,6 +476,7 @@ sessions — no API key, no configuration, purely local.
   bails out (never overwrites) if the file can't be parsed, and writes
   atomically; stale prior-version hook entries are cleaned up on install.
 
+[0.1.7]: https://github.com/SaidislomSaidazimovv/agent-office/releases/tag/v0.1.7
 [0.1.6]: https://github.com/SaidislomSaidazimovv/agent-office/releases/tag/v0.1.6
 [0.1.5]: https://github.com/SaidislomSaidazimovv/agent-office/releases/tag/v0.1.5
 [0.1.4]: https://github.com/SaidislomSaidazimovv/agent-office/releases/tag/v0.1.4
