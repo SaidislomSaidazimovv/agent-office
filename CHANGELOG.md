@@ -5,11 +5,90 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-The office learns to look ahead, speaks eight languages, and can hand you a
-report you can share.
+### Added
+
+- **Portuguese (Brazil).** The panel, notifications and VS Code commands are
+  now available in Portuguese.
+- **A soft glow at night.** On the High quality setting the neon sign, lamps
+  and screens glow softly after dark. Medium and Low, and the daytime office,
+  look exactly as before.
+
+### Changed
+
+- **See into every room from above.** In the overview the room walls are cut
+  to 1.2 m, so desks, sofas, shelves and the people in them are no longer
+  hidden behind full-height walls. Doorways are open and each room's name
+  plate stands on top of its wall. First person keeps full walls and doors.
+- **Furniture sits on the floor.** Cabinets, shelves, server racks, counters,
+  sofas and armchairs now have a soft shadow where they meet the floor, like
+  the walls already had, so they no longer look pasted on.
+
+### Fixed
+
+- **Pictures and screens no longer float on see-through walls.** When the
+  outer wall nearest the camera turns see-through, the paintings, clock,
+  whiteboard, kitchen sign, mirrors and screens hanging on it now disappear
+  with it.
+
+- **Furniture that stood backwards now faces the right way.** The reception
+  desk shows its front to the office, the lounge sofa faces its coffee table,
+  and a server-room UPS faces the aisle like the racks beside it.
+- **Furniture meant for a wall now stands on it.** Toilets sit against the
+  restroom wall, the library's front shelves line the wall beside its door, and
+  the empty desks in the focus room and a glass office meet their back wall.
+- **Open doors no longer run into things.** The kitchen door no longer swings
+  through the printer, and the lounge door moved so it no longer covers the
+  logo panel behind reception.
+- **First person starts with room to move.** The two plants in front of
+  reception moved to the ends of the desk, so a sideways step from the start no
+  longer bumps into one.
+- **Restroom sinks are at counter height** instead of knee height.
+
+## [0.1.7] — 2026-12-22
+
+The 3D office is rebuilt from the floor up, the office learns to look ahead,
+speaks eight languages, and can hand you a report you can share — and its cost
+numbers are now the real ones.
 
 ### Added
 
+- **A rebuilt, fully furnished 3D office.** A larger floor plan with a server
+  room, kitchen, meeting rooms, restroom, library, focus room, lounge and glass
+  offices around an open floor: 24 desks in four bench clusters, phone booths,
+  lockers, a coffee corner, a printer, a collaboration area and a waiting area
+  at reception. Room signs beside every door follow your language. Up to 60
+  agents get a desk (extra desks appear only when they are taken); beyond that,
+  agents stand in the collaboration area.
+- **New characters.** Agents are smooth, semi-realistic figures instead of
+  blocky ones. Idle agents sit naturally — leaning back, checking a phone or
+  crossing their ankles — and shift posture every minute or two (not with
+  *Reduced motion* on).
+- **Light and materials.** A side-lit sun with real shadows, soft light pools
+  from the lamps at night, carpet, wood, tile and concrete floors, baseboards,
+  door frames, glass doors, and ceiling lights in first person.
+- **Medium and Auto quality.** Besides High and Saver there is now Medium, and
+  **Auto** (the default for new installs) picks the level from the frame rate
+  and shows which one it chose. A quality you already picked is kept.
+- **Richer history.** The history panel breaks cost down by model, switches the
+  trend between days, weeks and months, and exports the daily history as CSV.
+- **Budget notification.** A one-time VS Code warning when the session crosses
+  your budget (warning only — the office never stops an agent).
+- **Reliable detection in every window.** Each VS Code window (and the CLI) now
+  runs its own loopback hook server, and Claude's hook routes each event to the
+  window whose folder contains the session — a second window no longer falls
+  back to transcript-only detection.
+- **Per-agent activity sparkline** in the inspector, **pin an agent** to the
+  status bar with its live cost, and screen-reader labels for the agent bar,
+  chips and inspector.
+- **The standalone CLI keeps history too**, in the same `~/.agent-office` file.
+- **Drill into a project and compare sessions.** Click a project in the history
+  panel and every chart and total switches to that project; pick any two
+  recent sessions to see them side by side (cost, tokens, tool calls, active
+  time, cost per tool call) with the change in %.
+- **Cost-spike insight.** A warning when spend in the last two minutes runs at
+  least 3× the session's pace over the previous 20 minutes.
+- **Command palette.** *Focus Agent…*, *Pin Agent to Status Bar…*, *Open
+  Analytics* and *Export Session Report…* (HTML or Markdown).
 - **Cost forecast.** From the live spend rate ($/hr) the dashboard projects how
   long until you reach your budget, so a runaway session shows up before it
   lands on the bill.
@@ -23,12 +102,99 @@ report you can share.
   and CSS, no external references, fully escaped) you can open or send on.
 - **Eight languages.** The UI now ships in English (default), Uzbek, Russian,
   Turkish, Japanese, Chinese, Korean, and French, with build-time checks that
-  every string is translated.
+  every string is translated. VS Code notifications and the status bar follow
+  the language you pick in the panel, and command titles and settings are
+  localized for VS Code's own display language.
+- **`agent-office.notifyOnErrors`** (off by default) — opt back in to a toast
+  for every failed tool call.
 
 ### Changed
 
+- **The camera frames the whole office** to the panel's size, and panning
+  stops before the office leaves the view.
+- **Tidier labels.** When zoomed out, only the selected agent and agents that
+  need attention keep their name label; where labels would overlap, the
+  nearer one is shown.
+- **A much lighter 3D scene.** About 10× fewer draw calls per frame (8 agents
+  2,276 → 209, 24 agents 3,482 → 320), and the shadow map is redrawn only
+  when something in the room changes instead of every frame.
+- Furniture you placed that now overlaps the new floor plan is moved to the
+  nearest free spot when your layout loads; everything else stays where it
+  was.
+- **Hooks ask first.** On a new install the office asks once before adding
+  hooks to your global `~/.claude/settings.json`; existing installs are
+  unchanged. "Uninstall Claude Hooks" is now remembered instead of being undone
+  on the next start, hooks are not written if `node` is not on your PATH, and
+  uninstalling the extension removes its hook entries (your other settings and
+  your `~/.agent-office` data are kept). The hook script now lives at a stable
+  path, `~/.agent-office/hooks/claude-hook.js`, so an update or uninstall can no
+  longer leave Claude pointing at a missing file.
+- **Fewer toasts.** Failed tool calls no longer raise a notification each time
+  (they are frequent and usually self-corrected); the office still shows the
+  agent in red with the reason. Permission requests are unchanged.
+- **History is recorded by the extension itself**, even if the panel was never
+  opened, and several windows writing it at once no longer overwrite each
+  other.
+- External agents with no activity for 30 minutes (and no open terminal) leave
+  the office; they come back with their name and role when the session
+  continues.
 - Upgraded the 3D stack to React 19, React Three Fiber 9, drei 10, and
   three 0.185; the React bundle is smaller than before.
+- Release builds are minified.
+
+### Fixed
+
+- About 20 or more agents arriving at once (e.g. opening the panel on a busy
+  session) no longer throws a "Maximum update depth exceeded" error in the 3D
+  scene.
+- Walking agents' knees no longer bend backwards, and leaning in and nodding
+  tilt forward instead of back.
+- The permission bubble no longer covers the agent's name label; label,
+  bubbles and emote now stack with a fixed gap at any zoom.
+- In a narrow panel the Edit / Inside / + Agent buttons move to their own row
+  instead of overlapping the toolbar.
+- The "office is empty" message sits on a dark card so it stays readable over
+  the floor.
+- **Cost was overstated about 2–3×.** Claude Code writes one transcript line
+  per content block of a response, each repeating the same usage; every copy
+  was counted. Each response is now counted once. Costs also use the current
+  official prices per response — model-specific cache-read rates, 1-hour cache
+  writes, fast mode, Haiku 5.5's long-prompt tier — and include sub-agents'
+  own transcripts, which were missing. Checked against Claude Code's own cost
+  record on a real session: $21.19 vs $21.02. Days already in your history
+  keep the amounts recorded before this fix. Known limit, now stated in the
+  cost tooltips: background requests Claude Code does not write to the
+  transcript (e.g. away summaries, retried requests) can't be counted, so
+  short sessions may read a little low (8–12% in our checks).
+- Opening a session with a very large transcript (hundreds of MB) no longer
+  freezes VS Code for seconds — it is read in the background.
+- Hook mode: failed tools now show as blocked (`PostToolUseFailure` was never
+  registered), tools are matched by `tool_use_id`, one sub-agent finishing no
+  longer removes its parallel siblings, very large tool outputs no longer leave
+  a tool stuck, and the transcript path reported by Claude is used.
+- `autoSpawnAgent` works with hooks disabled; workspace matching treats `/`
+  and `\` alike on Windows and respects case on Linux.
+- The browser viewer reconnects after the CLI restarts, and a malformed URL no
+  longer crashes the CLI.
+- Agent labels and bubbles no longer draw over the dashboard and other
+  panels; the history/story/report views no longer shrink to a sliver when no
+  agent is running; and in a narrow panel the agent bar moves below the
+  toolbars instead of covering their buttons.
+
+### Security
+
+- **Standalone viewer:** the CLI's WebSocket accepted connections from any
+  website open in your browser, which could read session details. It now
+  accepts only its own page (Origin and Host checked; DNS-rebinding requests
+  are refused).
+- **Docs:** the README suggested `npx agent-office`, but that npm name belongs
+  to an unrelated project. The viewer is run from a source build
+  (`node dist/cli.js`); it is not published to npm.
+- The panel now enforces a strict Content-Security-Policy, so it cannot load
+  anything from the network.
+- The hook script forwards only the fields the office needs — no tool output,
+  prompt or reply text — and the files holding the hook server's token are
+  owner-only (0600).
 
 ## [0.1.6] — 2026-08-30
 
@@ -351,6 +517,7 @@ sessions — no API key, no configuration, purely local.
   bails out (never overwrites) if the file can't be parsed, and writes
   atomically; stale prior-version hook entries are cleaned up on install.
 
+[0.1.7]: https://github.com/SaidislomSaidazimovv/agent-office/releases/tag/v0.1.7
 [0.1.6]: https://github.com/SaidislomSaidazimovv/agent-office/releases/tag/v0.1.6
 [0.1.5]: https://github.com/SaidislomSaidazimovv/agent-office/releases/tag/v0.1.5
 [0.1.4]: https://github.com/SaidislomSaidazimovv/agent-office/releases/tag/v0.1.4

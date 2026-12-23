@@ -4,13 +4,15 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { useOffice } from "../store";
 import { slide } from "./collision";
+import { FPV_BOUNDS, FPV_START } from "./officeLayout";
 
 // ── Ichki "yurib kuzatish" (birinchi shaxs) + QATTIQ to'qnashuv ──
 // Sichqoncha bilan qarash (bosib lock), WASD yurish. Devor/oyna/mebeldan
 // o'tmaydi (AABB to'siqlar), devor bo'ylab sirg'anadi.
 
-const BOUND_X = 22.4;
-const BOUND_Z = 15.4;
+// Chegara — ofis rejasidan (perimetrdan 0.6 ichkarida).
+const BOUND_X = FPV_BOUNDS.x;
+const BOUND_Z = FPV_BOUNDS.z;
 const EYE = 1.65;
 const SPEED = 4.2;
 const RAD = 0.4;
@@ -74,7 +76,7 @@ export default function FirstPersonView() {
 
   return (
     <>
-      <PerspectiveCamera makeDefault fov={72} position={[0, EYE, 5.5]} rotation={[-0.22, 0, 0]} near={0.1} far={200} />
+      <PerspectiveCamera makeDefault fov={72} position={[FPV_START.x, EYE, FPV_START.z]} rotation={[-0.22, 0, 0]} near={0.1} far={200} />
       <PointerLockControls />
     </>
   );

@@ -4,20 +4,39 @@ import { persist } from "zustand/middleware";
 // ── Foydalanuvchi sozlamalari (localStorage'da saqlanadi) ────
 // Til alohida store'da (i18n.ts) — u eng erta kerak. Qolgan sozlamalar shu yerda.
 // QOIDA: bu yerdagi har bir sozlama HAQIQATAN biror narsani o'zgartiradi —
-// bezak tugma yo'q. Qayerga ulanishi izohда ko'rsatilgan.
+// bezak tugma yo'q. Qayerga ulanishi izohda ko'rsatilgan.
 
-export type Quality = "high" | "low";
+/** Haqiqiy sifat darajasi. */
+export type QualityTier = "high" | "medium" | "low";
+/** Sozlama: daraja yoki "auto" — kadr vaqtiga qarab tanlanadi (qualityAuto.ts). */
+export type Quality = QualityTier | "auto";
 
 /** Sifat → piksel zichligi. Tejamkor: kamroq piksel = eng katta GPU yutug'i. */
-export function dprFor(q: Quality): number {
-  return q === "low" ? 0.7 : 1;
+export function dprFor(q: QualityTier): number {
+  return q === "low" ? 0.7 : q === "medium" ? 0.85 : 1;
 }
-/** Sifat → soya xaritasi necha freymда bir yangilanadi. */
-export function shadowEvery(q: Quality): number {
-  return q === "low" ? 12 : 4;
+/** Sifat → soya xaritasining ZAXIRA yangilanishi (necha freymda bir). Asosiy
+ *  yangilanish hodisaga bog'liq (sahnadagi statik narsa o'zgarganda —
+ *  App.tsx `ShadowUpdater`); bu faqat mayda harakatlarni (o'simlik barglari)
+ *  vaqti-vaqti bilan yangilab turadi. Avval har 4 freymda butun sahna soya
+ *  o'tishida qayta chizilardi (~+50% draw call). */
+export function shadowEvery(q: QualityTier): number {
+  return q === "low" ? 240 : q === "medium" ? 180 : 120;
 }
 
-/** Tizim "kamaytirilgan harakat"ni so'ragan bo'lsa — birinchi ishga tushishда yoqiq. */
+/** Soya xaritasini qayta chizishni talab qiladigan statik holat imzosi: har
+ *  band o'rindiq (stol buyumlari — rolga xos buyum, krujka, tartibsizlik
+ *  darajasi shundan chiziladi) va overflow stollar soni. Agentlarning o'zlari
+ *  soya tashlamaydi (oyog'i ostida kontakt-soya bor) — ularning yurishi imzoga
+ *  kirmaydi. Bir xil holat → bir xil satr (tartib barqaror). */
+export function shadowSignature(agents: { seatIndex: number; role?: string; clutter: number }[]): string {
+  return agents
+    .map((a) => `${a.seatIndex}:${a.role ?? ""}:${a.clutter}`)
+    .sort()
+    .join("|");
+}
+
+/** Tizim "kamaytirilgan harakat"ni so'ragan bo'lsa — birinchi ishga tushishda yoqiq. */
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -26,9 +45,9 @@ function prefersReducedMotion(): boolean {
 export interface SettingsValues {
   /** Sessiya xarajat budjeti ($). 0 = o'chiq. FAQAT ogohlantirish (budget.ts). */
   budgetUsd: number;
-  /** Bo'sh turgandagi mayda animatsiyalar + o'simlik tebranishi (PixelPerson, OfficeDecor). */
+  /** Bo'sh turgandagi mayda animatsiyalar + o'simlik tebranishi (HumanFigure, OfficeDecor). */
   reducedMotion: boolean;
-  /** Piksel zichligi + soya yangilanishi (App.tsx). */
+  /** Piksel zichligi + soya yangilanishi (App.tsx). "auto" — kadr vaqtiga qarab. */
   quality: Quality;
   /** Agent ustidagi rol yorlig'i (AgentAvatar). Ogohlantirish pufaklari baribir chiqadi. */
   showLabels: boolean;
@@ -36,7 +55,7 @@ export interface SettingsValues {
   wander: boolean;
   /** Bo'sh agentlar uchrashadimi (AgentAvatar + presence). Sayr o'chiq bo'lsa ta'sirsiz. */
   social: boolean;
-  /** Yuqori panel + inspektorда xarajat (Hud). Analitika panelida baribir ko'rinadi. */
+  /** Yuqori panel + inspektorda xarajat (Hud). Analitika panelida baribir ko'rinadi. */
   showCost: boolean;
   /** Kamera tanlangan agentni kuzatadi (App.tsx). */
   followSelected: boolean;
@@ -55,7 +74,8 @@ export type BoolSetting = {
 const DEFAULTS: SettingsValues = {
   budgetUsd: 0,
   reducedMotion: prefersReducedMotion(),
-  quality: "high",
+  // Yangi foydalanuvchi (va "Standart") — avto. Saqlangan tanlov o'zgarmaydi.
+  quality: "auto",
   showLabels: true,
   wander: true,
   social: true,

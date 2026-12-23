@@ -8,9 +8,10 @@ import { slide } from "./collision";
 import { contextHot, EMOTE_MS, emoteFor, LONG_THINK_MS } from "./emotes";
 import { breakRoom, idleDestination, nearestNode, NODES, pathBetween, type WP } from "./nav";
 import { blockedByAgent, clearMeeting, meetingOf, meetSpot, presenceOf, report, seekMeeting, unreport } from "./presence";
-import PixelPerson from "./PixelPerson";
+import HumanFigure from "./HumanFigure";
 import { basicMat, contactShadowMat, SHADOW_PLANE, UNIT_BOX } from "./resources";
-import { type CharSkin, characterFor, energyFor, roleKeyFor, seatFor, sitPoint, STATUS_COLOR, tokenBar } from "./roles";
+import { labelRegistry, needsAttention } from "./labelVisibility";
+import { type CharSkin, characterFor, energyFor, isStandingSeat, roleKeyFor, seatFor, sitPoint, STATUS_COLOR, tokenBar } from "./roles";
 import { type Key, useT } from "../i18n";
 import { useSettings } from "../settings";
 
@@ -26,7 +27,7 @@ const LINK_MAT = basicMat("#ffd60a", { transparent: true, opacity: 0.55 });
 function AgentAvatar({ agent }: { agent: AgentView }) {
   const seat = seatFor(agent.seatIndex);
   const preset = characterFor(agent.role, agent.seatIndex, agent.id);
-  // Yorliq — papka nomi (repoда hammasи bir xil) o'rniga ANIQLANGAN rol (tarjimali).
+  // Yorliq — papka nomi (repoda hammasi bir xil) o'rniga ANIQLANGAN rol (tarjimali).
   const t = useT();
   // Yorliq: qo'lda nom berilgan bo'lsa — O'SHA nom (bir repodagi ikki agentni
   // farqlash uchun aynan shu kerak edi), aks holda aniqlangan rol.
@@ -53,7 +54,7 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
   }, [hiring]);
 
   // Yordamchilar — BARQAROR slot + chiqish animatsiyasi. Store ro'yxatidan
-  // farqi: ketayotgan yordamchini darrov o'chirmay, kichrayib yo'qolgunча
+  // farqi: ketayotgan yordamchini darrov o'chirmay, kichrayib yo'qolguncha
   // saqlaymiz. Slot kalit bo'yicha barqaror — o'rtadagi ketsa qolganlari
   // SAKRAMAYDI (avvalgi index-asosli joylashuv bug'i).
   // Yorliq/turi yordamchi YARATILGANDA saqlanadi — ketayotganda (store'dan
@@ -76,6 +77,11 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
           next.push({ key: s.key, slot, leaving: false, label: s.label, kind: s.kind });
         }
       }
+      // Hech narsa o'zgarmagan bo'lsa — ESKI massivning o'zi (React qayta render
+      // qilmaydi). Ilgari har avatar paydo bo'lganda (yordamchisi bo'lmasa ham)
+      // yangi [] qaytarib ortiqcha render chaqirardi; ~20+ agent holati to'da
+      // bo'lib kelganda bu "Maximum update depth exceeded" zanjirining bir qismi edi.
+      if (next.length === prev.length && next.every((h, i) => h === prev[i])) return prev;
       return next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,8 +120,11 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
     return () => clearTimeout(t);
   }, [hotNow]);
 
-  // O'tirish nuqtasi (stul markazi — har qanday yo'nalishga mos, collision chetda)
-  const sit = useRef<WP>({ ...sitPoint(seat) });
+  // O'tirish nuqtasi (stul markazi — har qanday yo'nalishga mos, collision chetda).
+  // 60 dan ortiq agent stolsiz — hamkorlik zonasida o'z joyida TIK turadi (S8-6).
+  const standing = isStandingSeat(agent.seatIndex);
+  const targetOf = (st: boolean, s: typeof seat): WP => (st ? { x: s.x, z: s.z } : { ...sitPoint(s) });
+  const sit = useRef<WP>(targetOf(standing, seat));
 
   const group = useRef<THREE.Group>(null);
   const pos = useRef<WP>({ ...sit.current });
@@ -123,11 +132,25 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
   const curNode = useRef(nearestNode(sit.current.x, sit.current.z)); // joriy graf tuguni
   const pendingNode = useRef<string | null>(null);
   const pause = useRef(0);
-  const seated = useRef(true);
+  const seated = useRef(!standing);
+  const atSpot = useRef(standing); // tik turuvchi o'z joyida (yo'nalishini tutadi)
   const movingRef = useRef(false);
   const prevDesired = useRef(true);
   const stuck = useRef(0);
   const speedRef = useRef(0); // haqiqiy yurish tezligi (oyoq sirg'anmasin uchun)
+  // O'rindiq almashsa (ko'chirish / qayta taqsimlash) — yangi joyga boramiz. Ilgari
+  // sit faqat birinchi renderda hisoblanardi: stol yangi joyda chizilar, agent
+  // esa ESKI joyiga qaytib o'tirardi.
+  useEffect(() => {
+    const next = targetOf(standing, seat);
+    if (next.x === sit.current.x && next.z === sit.current.z) return;
+    sit.current = next;
+    seated.current = false;
+    atSpot.current = false;
+    if (path.current.length > 1) path.current = path.current.slice(0, 1); // joriy qadamni tugatib qayta rejalaydi
+    pendingNode.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agent.seatIndex]);
   const firstIdleTrip = useRef(false); // ishdan endi bo'shadi → tanaffusga
   const statusRef = useRef(agent.status);
   statusRef.current = agent.status;
@@ -137,7 +160,7 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
   const metAt = useRef(0); // gather nuqtasiga yetgan payt (0 = yetmagan)
   const [emote, setEmote] = useState<"" | "👋" | "☕" | "💬">("");
   const emoteRef = useRef<"" | "👋" | "☕" | "💬">("");
-  useEffect(() => () => unreport(agent.id), [agent.id]); // ketganda reyestrдан chiqar
+  useEffect(() => () => unreport(agent.id), [agent.id]); // ketganda reyestrdan chiqar
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -190,9 +213,10 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
     // olamiz → yo'llar faqat eshiklardan o'tadi, devor/mebeldan emas.
     if (path.current.length === 0) {
       const atSeat = Math.hypot(p.x - sit.current.x, p.z - sit.current.z) < 0.25;
+      atSpot.current = desiredSit && atSeat && standing;
       if (desiredSit) {
         if (atSeat) {
-          seated.current = true;
+          seated.current = !standing; // stolsiz agent o'tirmaydi — tik turadi
         } else {
           const target = nearestNode(sit.current.x, sit.current.z);
           const route = pathBetween(curNode.current, target);
@@ -213,11 +237,11 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
           const bothHere = metAt.current > 0 && partner != null && partner.metAt > 0;
           const chatSince = bothHere ? Math.max(metAt.current, partner!.metAt) : 0;
           const chatDone = bothHere && now - chatSince > 6;
-          const partnerGone = partner == null || meetingOf(meet.partner) == null; // yurib turган bo'lsam ham bekor qilaman (R2)
+          const partnerGone = partner == null || meetingOf(meet.partner) == null; // yurib turgan bo'lsam ham bekor qilaman (R2)
           if (now > meet.until || chatDone || partnerGone) {
             clearMeeting(agent.id);
             metAt.current = 0;
-            seekCd.current = 18 + Math.random() * 20; // yaqinда qayta uchrashmasin
+            seekCd.current = 18 + Math.random() * 20; // yaqinda qayta uchrashmasin
             pause.current = 0.4 + Math.random();
           } else if (Math.hypot(p.x - spot.x, p.z - spot.z) < 0.32) {
             if (metAt.current === 0) metAt.current = now; // joyimga yetdim (sherikni kutaman)
@@ -272,7 +296,7 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
         const mvz = (dz / dist) * SPEED * dt;
         const res = slide(p.x, p.z, mvx, mvz, 0.16);
         // Agent-agent collision — bir-birini ustidan arvohdek o'tmaydi. O'q
-        // bo'yicha: agar YANGI joy boshqa agentга tegsa (va hozir tegmayotgan
+        // bo'yicha: agar YANGI joy boshqa agentga tegsa (va hozir tegmayotgan
         // bo'lsak) — o'sha o'q bo'yicha turamiz. (Ichida qolsa — chiqishga ruxsat.)
         const SEP = 0.42;
         let fx = res.x, fz = res.z;
@@ -307,12 +331,12 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
     movingRef.current = moving;
     if (!moving) speedRef.current *= Math.max(0, 1 - dt * 6); // to'xtaganda so'nadi
 
-    if (seated.current) g.rotation.y = dampAngle(g.rotation.y, seat.ry, 8, dt);
+    if (seated.current || (atSpot.current && !moving)) g.rotation.y = dampAngle(g.rotation.y, seat.ry, 8, dt);
     g.position.x = p.x;
     g.position.z = p.z;
 
     // ── Uchrashuv: joyimga yetsam SHERIKKA qarayman; IKKOVIMIZ yetsa gaplashamiz.
-    //    Emote FAQAT ikkovi ham yetganда (yolg'iz o'zidan emote yo'q). ──
+    //    Emote FAQAT ikkovi ham yetganda (yolg'iz o'zidan emote yo'q). ──
     const mNow = meetingOf(agent.id);
     const partnerNow = mNow ? presenceOf(mNow.partner) : undefined;
     if (mNow && metAt.current > 0) {
@@ -346,24 +370,45 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
   // Ko'rsatiladigan yagona emotsiya (ustuvorlik bilan).
   const face = emoteFor({ meeting: emote, status: agent.status, stuck: agent.stuck, hot, timed });
   // ── Boshdagi qatlamlar ZINASI ────────────────────────────────
-  // Yorliq → ruxsat pufagi → "yordamchi yolladi" pufagi → emoji. Har biri
-  // pastdagisining ustidan chiqadi. Avval barchasi qat'iy balandlikda edi va
-  // ular bir-birini yopib qo'yardi (ruxsat pufagi rol yorlig'ini, 🙋 esa ruxsat
-  // pufagini). Tanlangan agentning yorlig'i balandroq — shuni ham hisobga olamiz.
-  const labelTop = selected ? 2.55 : 2.28;
-  const permY = labelTop + 0.3;
-  const hireY = (agent.permission ? permY : labelTop) + 0.34;
-  const faceY = (hiring ? hireY : agent.permission ? permY : labelTop) + 0.52;
+  // Yorliq → ruxsat pufagi → "yordamchi yolladi" pufagi → emoji, pastdan
+  // yuqoriga. Hammasi BITTA <Html> ichida, ekran fazosida (px) ustma-ust
+  // taxlanadi: avval har biri alohida dunyo balandligida (metrda) edi va
+  // ekrandagi oralig'i zoomga bog'liq bo'lib, umumiy ko'rinishda (~13 px)
+  // ruxsat pufagi yorliqni yarim yopardi. Endi oraliq har qanday zoomda 4 px.
+  // Yorliq yashirilsa (masofa / declutter), pufaklar uning o'rniga tushadi.
+  // Yorliq va emotsiya ko'rinishi (S8-6): LabelDeclutter (sahnada bitta) har
+  // ~100 ms hisoblaydi — uzoqda faqat tanlangan / e'tibor talab qilganlar,
+  // yaqinda ham ekranda ustma-ust tushadigan yorliqlar yashiriladi.
+  const labelEl = useRef<HTMLDivElement>(null);
+  const faceEl = useRef<HTMLDivElement>(null);
+  const labelPriority = useRef(false);
+  labelPriority.current = selected || needsAttention(agent);
+  useEffect(() => {
+    labelRegistry.set(agent.id, {
+      label: labelEl,
+      face: faceEl,
+      anchor: () => {
+        const g = group.current;
+        return g ? { x: g.position.x, y: 1.98, z: g.position.z } : null;
+      },
+      priority: () => labelPriority.current,
+    });
+    return () => {
+      labelRegistry.delete(agent.id);
+    };
+  }, [agent.id]);
+
 
   return (
     <group ref={group} position={[sit.current.x, 0, sit.current.z]} onClick={(e) => { e.stopPropagation(); select(agent.id); }}>
       {/* Yumshoq contact-shadow — agentni yerga bog'laydi (yassi, radial) */}
       <mesh geometry={SHADOW_PLANE} material={contactShadowMat()} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.92, 0.92, 1]} />
-      <PixelPerson
+      <HumanFigure
         skin={preset}
         status={agent.status}
         energy={energyFor(agent.role, agent.seatIndex)}
         getState={() => ({ sit: seated.current, moving: movingRef.current, speed: speedRef.current })}
+        idleStyle="auto"
       />
 
       {/* Sub-agent daraxti: ota→yordamchi bog'lovchi chiziq (polda, past) —
@@ -399,52 +444,32 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
         />
       ))}
 
-      {/* Emotsiya — uchrashuv imo-ishorasi yoki holat belgisi (😖 🥵 🤔 😌).
-          Ustuvorlik emotes.ts'da; hech biri o'ylab topilmagan. */}
-      {/* Balandligi yorliq/pufaklarga qarab (faceY) — hech qachon ustma-ust tushmaydi. */}
-      {face && (
-        <Html position={[0, faceY, 0]} center style={{ pointerEvents: "none" }}>
-          <div style={{ fontSize: 20, filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.5))" }}>{face}</div>
-        </Html>
-      )}
 
       {/* Fon vazifasi belgisi — kam bezovta, BARQAROR (emotedan farqli): agent
           run_in_background bilan bir narsa ishga tushirgan va u fonda ishlayapti.
-          Yon tomonда, boshdagi qatlamlardan pastroqда — hech narsani yopmaydi. */}
+          Yon tomonda, boshdagi qatlamlardan pastroqda — hech narsani yopmaydi. */}
       {agent.background && (
-        <Html position={[0.6, 1.55, 0]} center style={{ pointerEvents: "none" }}>
+        <Html position={[0.6, 1.55, 0]} center style={{ pointerEvents: "none" }} zIndexRange={[20, 0]}>
           <div style={{ display: "flex", alignItems: "center", gap: 3, padding: "2px 7px", borderRadius: 10, background: "rgba(94,155,255,0.9)", color: "#f2f7ff", fontFamily: "system-ui", fontSize: 10.5, fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 6px rgba(0,0,0,0.4)" }}>🔄 {t("bg.badge")}</div>
         </Html>
       )}
 
       {/* XAVFSIZLIK belgisi — agent --dangerously-skip-permissions bilan ishlayapti
-          (tool ruxsat so'ramaydi). Amber ogohlantirish, chap tomonда (fon belgisi
+          (tool ruxsat so'ramaydi). Amber ogohlantirish, chap tomonda (fon belgisi
           bilan to'qnashmaydi). Faqat KUZATILGAN permissionMode'dan. */}
       {agent.permissionMode === "bypassPermissions" && (
-        <Html position={[-0.6, 1.55, 0]} center style={{ pointerEvents: "none" }}>
+        <Html position={[-0.6, 1.55, 0]} center style={{ pointerEvents: "none" }} zIndexRange={[20, 0]}>
           <div style={{ display: "flex", alignItems: "center", gap: 3, padding: "2px 7px", borderRadius: 10, background: "rgba(255,159,10,0.95)", color: "#241800", fontFamily: "system-ui", fontSize: 10.5, fontWeight: 800, whiteSpace: "nowrap", boxShadow: "0 2px 6px rgba(0,0,0,0.45)" }}>🔓 {t("bypass.badge")}</div>
-        </Html>
-      )}
-
-      {/* "Sub-agent yolladi" pufagi — yollangan zahoti qisqa vaqt ko'rinadi */}
-      {hiring && (
-        <Html position={[0, hireY, 0]} center style={{ pointerEvents: "none" }}>
-          <div style={{ padding: "4px 10px", borderRadius: 12, background: "#ffd60a", color: "#1a1500", fontFamily: "system-ui", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,0.4)" }}>{t("bubble.subHire")}</div>
-        </Html>
-      )}
-
-      {/* Ruxsat pufagi */}
-      {agent.permission && (
-        <Html position={[0, permY, 0]} center style={{ pointerEvents: "none" }}>
-          <div style={{ padding: "4px 10px", borderRadius: 12, background: "#ff9f0a", color: "#1a1300", fontFamily: "system-ui", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,0.4)" }}>{t("bubble.permission")}</div>
         </Html>
       )}
 
       {/* Yorliq — tanlanganda to'liq, aks holda IXCHAM (ko'p agentda ustma-ust
           bo'lmasin: faqat nuqta + nom). Sozlamada o'chirilsa — ko'rinmaydi
           (ruxsat/sub-agent pufaklari esa signal, ular baribir chiqadi). */}
-      {showLabels && (
-      <Html position={[0, 1.98, 0]} center occlude={false} style={{ pointerEvents: "none" }} zIndexRange={selected ? [100, 0] : [10, 0]}>
+      <Html position={[0, 1.98, 0]} center occlude={false} style={{ pointerEvents: "none" }} zIndexRange={selected ? [100, 0] : agent.permission || hiring ? [20, 0] : [10, 0]}>
+       <div style={{ position: "relative" }}>
+        {showLabels && (
+        <div ref={labelEl} style={{ display: "none" }}>
         {selected ? (
           <div style={{ padding: "3px 9px 5px", borderRadius: 8, minWidth: 92, background: "rgba(94,155,255,0.92)", border: `1px solid ${color}`, color: "#fff", fontFamily: "system-ui", fontSize: 12, whiteSpace: "nowrap", textAlign: "center" }}>
             <div style={{ fontWeight: 600 }}>{roleLabel}</div>
@@ -461,15 +486,35 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
             {roleLabel}
           </div>
         )}
+        </div>
+        )}
+        {/* Yorliq ustidagi pufaklar (pastdan yuqoriga) — yorliqqa 4 px oraliq. */}
+        <div style={{ position: "absolute", left: "50%", bottom: "100%", transform: "translateX(-50%)", paddingBottom: 4, display: "flex", flexDirection: "column-reverse", alignItems: "center", gap: 4 }}>
+          {/* Ruxsat pufagi */}
+          {agent.permission && (
+            <div style={{ padding: "4px 10px", borderRadius: 12, background: "#ff9f0a", color: "#1a1300", fontFamily: "system-ui", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,0.4)" }}>{t("bubble.permission")}</div>
+          )}
+          {/* "Sub-agent yolladi" pufagi — yollangan zahoti qisqa vaqt ko'rinadi */}
+          {hiring && (
+            <div style={{ padding: "4px 10px", borderRadius: 12, background: "#ffd60a", color: "#1a1500", fontFamily: "system-ui", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 8px rgba(0,0,0,0.4)" }}>{t("bubble.subHire")}</div>
+          )}
+          {/* Emotsiya — uchrashuv imo-ishorasi yoki holat belgisi (😖 🥵 🤔 😌).
+              Ustuvorlik emotes.ts'da; hech biri o'ylab topilmagan. Boshida
+              yashirin — LabelDeclutter birinchi hisobda ko'rsatadi (uzoqda
+              paydo bo'lgan emotsiya bir kadr "milt etmasin"). */}
+          {face && (
+            <div ref={faceEl} style={{ display: "none", fontSize: 20, lineHeight: 1, filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.5))" }}>{face}</div>
+          )}
+        </div>
+       </div>
       </Html>
-      )}
     </group>
   );
 }
 
 // Sub-agent — parent yonidagi KICHIK yordamchi. Kirganda noldan "pop"
 // (easeOutBack) bilan kattalashadi, ketganda kichrayib yo'qoladi (leaving),
-// so'ng onExited orqali ro'yxatдан chiqadi. Joyi `slot` bo'yicha barqaror.
+// so'ng onExited orqali ro'yxatdan chiqadi. Joyi `slot` bo'yicha barqaror.
 const SUB_TARGET = 0.5;
 /** Yordamchi joyi — slot bo'yicha BARQAROR (o'rtadagi ketsa qolganlari sakramaydi). */
 export function helperSlot(slot: number): { x: number; z: number } {
@@ -500,7 +545,7 @@ function SubAgent({ skin, slot, leaving, label, showLabel, onExited }: { skin: C
   });
   return (
     <group ref={g} position={[px, 0, pz]} scale={0.001}>
-      <PixelPerson skin={skin} status="working" pose="stand" detail="low" />
+      <HumanFigure skin={skin} status="working" pose="stand" detail="low" />
       {/* Yorliq — sub-agentning HAQIQIY turi/vazifasi (Task tool'idan). Bo'lmasa
           umumiy "Yordamchi" (o'ylab topilgan nom yozilmaydi).
           Guruh 0.5ga kichraytirilgan → lokal 6.4 ≈ 3.2m: otaning TANLANGAN (baland)

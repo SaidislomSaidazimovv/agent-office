@@ -3,9 +3,13 @@ import { type Key, LANGS, useLang, useT } from "../i18n";
 import { THEMES, useLayout } from "../layoutStore";
 import { unlockAudio } from "../notificationSound";
 import { useDaylight } from "../scene/daylight";
-import { type BoolSetting, useSettings } from "../settings";
+import { useAutoTier } from "../qualityAuto";
+import { type BoolSetting, type QualityTier, useSettings } from "../settings";
 import { useOffice } from "../store";
 import { send } from "../transport";
+
+const TIER_ICON: Record<QualityTier, string> = { high: "✨", medium: "⚖️", low: "🍃" };
+const TIER_KEY: Record<QualityTier, Key> = { high: "settings.qualityHigh", medium: "settings.qualityMedium", low: "settings.qualityLow" };
 
 // ── Sozlamalar paneli — gear ikonka + popover ────────────────
 // Bo'limlar: Til · Ko'rinish · Harakat · Unumdorlik · Xarajat.
@@ -27,6 +31,7 @@ export default function SettingsPanel() {
   const applyTheme = useLayout((s) => s.applyTheme);
 
   const cfg = useSettings();
+  const autoTier = useAutoTier((s) => s.tier);
   const { budgetUsd, quality, setBudget, setQuality, toggle, reset, setTourDone } = cfg;
   // Kiritish maydoni xom matnda ("" va "0." kabi oraliq holatlar uchun); store'ga
   // esa faqat yaroqli son yoziladi (yaroqsiz → 0 = o'chiq).
@@ -160,8 +165,8 @@ export default function SettingsPanel() {
 
           {/* Unumdorlik */}
           <Section title={t("settings.groupPerf")} />
-          <div style={{ display: "flex", gap: 5 }}>
-            {(["high", "low"] as const).map((q) => (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+            {(["auto", "high", "medium", "low"] as const).map((q) => (
               <button
                 key={q}
                 onClick={() => setQuality(q)}
@@ -172,10 +177,13 @@ export default function SettingsPanel() {
                   background: quality === q ? "rgba(94,155,255,0.24)" : "transparent", color: "#e8ecf2",
                 }}
               >
-                {q === "high" ? `✨ ${t("settings.qualityHigh")}` : `🍃 ${t("settings.qualityLow")}`}
+                {q === "auto" ? `🤖 ${t("settings.qualityAuto")}` : `${TIER_ICON[q]} ${t(TIER_KEY[q])}`}
               </button>
             ))}
           </div>
+          {quality === "auto" && (
+            <div style={{ fontSize: 10.5, opacity: 0.75, marginTop: 6, lineHeight: 1.35 }}>{t("settings.qualityNow").replace("{tier}", `${TIER_ICON[autoTier]} ${t(TIER_KEY[autoTier])}`)}</div>
+          )}
           <div style={{ fontSize: 10, opacity: 0.5, marginTop: 5, lineHeight: 1.35 }}>{t("settings.qualityHint")}</div>
 
           {/* Xarajat */}

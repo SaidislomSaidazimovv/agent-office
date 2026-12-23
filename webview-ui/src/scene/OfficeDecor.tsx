@@ -8,6 +8,13 @@ import { fmtCost } from "../pricing";
 import { useSettings } from "../settings";
 import { type AgentView, useOffice } from "../store";
 import { useDaylight } from "./daylight";
+import { ContactShade, type ShadeSet } from "./contactShade";
+import { type Key, translate, useLang } from "../i18n";
+import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "./architecture";
+import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, furnitureShadeRects, type DeskCluster, DISTRICT, type FurnitureItem, ISO_WALL_H, isoCutHides, OPEN_FURNITURE, type PerimSide, perimeterOpenCoord, perimeterSide, WALL_HUNG, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, type RoomDef, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
+import { LightPools, type Pool } from "./lightPools";
+import { StaticBatch } from "./StaticBatch";
+import { FLOOR_TEX_SIZE, type FloorKind, floorGeometry, floorTexture } from "./textures";
 import { cone, cyl, sphere, stdMat, UNIT_BOX } from "./resources";
 import { visiblePoint } from "./visibility";
 
@@ -19,7 +26,7 @@ const M = (color: string, rough = 0.9) => <meshStandardMaterial color={color} ro
 // Metall/chrome (zamonaviy oyoq-ramkalar uchun)
 const MM = (color: string, rough = 0.35, metal = 0.85) => <meshStandardMaterial color={color} roughness={rough} metalness={metal} />;
 const WALL_H = 2.6;
-const WALL_T = 0.24;
+const WALL_T = WALL_VIS_HALF * 2; // chizilgan ichki devor qalinligi (officeLayout)
 // ── Zamonaviy palitra ──
 const WALL_C = "#e6e3dd"; // toza och kul-oq devor
 const DOORW = "#3a3f47"; // matte charcoal eshik
@@ -33,11 +40,15 @@ function Box({ p, s, c, rough = 0.9 }: { p: V3; s: V3; c: string; rough?: number
   return <mesh position={p} scale={s} geometry={UNIT_BOX} material={stdMat(c, { roughness: rough })} castShadow receiveShadow />;
 }
 
-function Floor({ x0, x1, z0, z1, c }: { x0: number; x1: number; z0: number; z1: number; c: string }) {
+// Xona poli — protsedural naqsh (S8-3) × xona rangi. UV dunyo koordinatasida
+// (floorGeometry): bir xil naqshli pollar StaticBatch'da bitta mesh'ga birlashadi.
+const SURFACE_ROUGH: Record<FloorKind, number> = { carpet: 1, wood: 0.6, tile: 0.4, concrete: 0.75 };
+function Floor({ x0, x1, z0, z1, c, kind, scale = 1 }: { x0: number; x1: number; z0: number; z1: number; c: string; kind: FloorKind; scale?: number }) {
+  const geo = useMemo(() => floorGeometry(x0, x1, z0, z1, FLOOR_TEX_SIZE[kind] * scale), [x0, x1, z0, z1, kind, scale]);
+  useEffect(() => () => geo.dispose(), [geo]);
   return (
-    <mesh position={[(x0 + x1) / 2, 0.02, (z0 + z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-      <planeGeometry args={[x1 - x0, z1 - z0]} />
-      {M(c, 1)}
+    <mesh position={[0, 0.02, 0]} geometry={geo} receiveShadow>
+      <meshStandardMaterial color={c} roughness={SURFACE_ROUGH[kind]} map={floorTexture(kind)} />
     </mesh>
   );
 }
@@ -54,26 +65,45 @@ function Rug({ p, w, d, c = "#9c4a38", accent = "#c1735c" }: { p: V3; w: number;
 }
 
 // Devor (X bo'ylab) — eshik + ramka + tavaqa.
-// Eshik HAR DOIM markaziy yo'lak (tashqi) tomonga ochiladi: yo'nalish z'dan
-// hisoblanadi — yuqori xonalar (z<0) +z ga, pastki xonalar (z>0) −z ga.
-function WallX({ x0, x1, z, door = 2 }: { x0: number; x1: number; z: number; door?: number }) {
-  const cx = (x0 + x1) / 2;
-  const seg = Math.max(0.01, (x1 - x0 - door) / 2);
+// Eshik HAR DOIM markaziy yo'lak (tashqi) tomonga ochiladi — tavaqa geometriyasi
+// ofis rejasidan (doorLeaf): yuqori xonalar (z<0) +z ga, pastki xonalar −z ga.
+// `cut` (iso): devor ISO_WALL_H gacha past, eshik tavaqasi va to'sin yo'q —
+// xona ichi ko'rinadi. FPV'da to'liq balandlik va eshik.
+function WallX({ room, cut }: { room: RoomDef; cut: boolean }) {
+  const { front: z } = roomZ(room);
+  const { x0, x1, doorW: door } = room;
+  const cx = room.doorX;
+  const segL = Math.max(0.01, cx - door / 2 - x0);
+  const segR = Math.max(0.01, x1 - (cx + door / 2));
   const wc = useLayout((s) => s.wallColor) ?? WALL_C; // mavzu devor rangi
-  const swing = z < 0 ? 1 : -1; // markazga (yo'lakka) ochilsin
-  const W = door * 0.94; // tavaqa eni — teshik enига mos (deyarli to'ldiradi)
+  const leaf = doorLeaf(room);
+  const swing = leaf.swing;
+  const W = leaf.w; // tavaqa eni — teshik eniga mos (deyarli to'ldiradi)
   const openH = WALL_H - 0.3; // teshik balandligi (pol → lintel)
+  if (cut) {
+    const h = ISO_WALL_H;
+    return (
+      <group>
+        <Box p={[cx - (door / 2 + segL / 2), h / 2, z]} s={[segL, h, WALL_T]} c={wc} />
+        <Box p={[cx + (door / 2 + segR / 2), h / 2, z]} s={[segR, h, WALL_T]} c={wc} />
+        <Box p={[cx - door / 2, h / 2, z]} s={[0.1, h, WALL_T + 0.06]} c={FRAME} />
+        <Box p={[cx + door / 2, h / 2, z]} s={[0.1, h, WALL_T + 0.06]} c={FRAME} />
+      </group>
+    );
+  }
   return (
     <group>
-      <Box p={[cx - (door / 2 + seg / 2), WALL_H / 2, z]} s={[seg, WALL_H, WALL_T]} c={wc} />
-      <Box p={[cx + (door / 2 + seg / 2), WALL_H / 2, z]} s={[seg, WALL_H, WALL_T]} c={wc} />
+      <Box p={[cx - (door / 2 + segL / 2), WALL_H / 2, z]} s={[segL, WALL_H, WALL_T]} c={wc} />
+      <Box p={[cx + (door / 2 + segR / 2), WALL_H / 2, z]} s={[segR, WALL_H, WALL_T]} c={wc} />
       <Box p={[cx, WALL_H - 0.15, z]} s={[door, 0.3, WALL_T]} c={wc} />
       <Box p={[cx - door / 2, openH / 2, z]} s={[0.1, openH, WALL_T + 0.06]} c={FRAME} />
       <Box p={[cx + door / 2, openH / 2, z]} s={[0.1, openH, WALL_T + 0.06]} c={FRAME} />
+      {/* Rom tepasi (S8-4) — ilgari faqat yon romlar bor edi, tepada devor rangi turardi */}
+      <Box p={[cx, openH + 0.05, z]} s={[door + 0.1, 0.1, WALL_T + 0.06]} c={FRAME} />
       {/* Tavaqa deyarli tekis ochiladi (devorga taqaladi) — yo'lakka chiqib
           turmaydi, agent undan "arvohdek" o'tmaydi. Yo'lak tomon 0.1 siljigan
           (devor bilan z-fight bo'lmasin). */}
-      <group position={[cx - door / 2, openH / 2, z + 0.1 * swing]} rotation={[0, -2.8 * swing, 0]}>
+      <group position={[leaf.hx, openH / 2, leaf.hz]} rotation={[0, leaf.ry, 0]}>
         <mesh position={[W / 2, 0, 0]} castShadow>
           <boxGeometry args={[W, openH - 0.04, 0.05]} />
           <meshStandardMaterial color={DOORW} roughness={0.5} metalness={0.2} />
@@ -83,7 +113,7 @@ function WallX({ x0, x1, z, door = 2 }: { x0: number; x1: number; z: number; doo
           <boxGeometry args={[door * 0.16, WALL_H - 0.9, 0.04]} />
           <meshStandardMaterial color="#bfe0ff" transparent opacity={0.35} roughness={0.1} metalness={0.1} />
         </mesh>
-        {/* zamonaviy uzun tutqich (erkin chetда) */}
+        {/* zamonaviy uzun tutqich (erkin chetda) */}
         <mesh position={[W - 0.12, -0.05, 0.05 * swing]}>
           <boxGeometry args={[0.04, 0.4, 0.04]} />
           {MM("#c8ccd2")}
@@ -94,13 +124,22 @@ function WallX({ x0, x1, z, door = 2 }: { x0: number; x1: number; z: number; doo
 }
 
 // Bo'luvchi devor (X qat'iy, eshiksiz)
-function DividerZ({ x, z0, z1 }: { x: number; z0: number; z1: number }) {
+function DividerZ({ x, z0, z1, cut }: { x: number; z0: number; z1: number; cut: boolean }) {
   const wc = useLayout((s) => s.wallColor) ?? WALL_C;
-  return <Box p={[x, WALL_H / 2, (z0 + z1) / 2]} s={[WALL_T, WALL_H, z1 - z0]} c={wc} />;
+  const h = cut ? ISO_WALL_H : WALL_H;
+  return <Box p={[x, h / 2, (z0 + z1) / 2]} s={[WALL_T, h, z1 - z0]} c={wc} />;
 }
 
 // Shisha devor (X bo'ylab, eshik teshigi bilan)
-function GlassPanel({ p, s }: { p: V3; s: V3 }) {
+// Matli (frosted) xavfsizlik chizig'i balandligi — real ofislarda shisha devorda
+// ko'z darajasida majburiy (odam shishaga urilib ketmasin).
+const FROST_Y = 1.15;
+// `full` — devor bo'lagi (pastki rels + matli chiziq); false — eshik ustidagi
+// kichik shisha (transom), unga ikkalasi ham kerak emas.
+function GlassPanel({ p, s, full = true }: { p: V3; s: V3; full?: boolean }) {
+  // Vertikal profillar — shisha bo'laklari ≤1.5 m (haqiqiy shisha devor kabi)
+  const panes = Math.max(1, Math.ceil(s[0] / 1.5));
+  const mullions = Array.from({ length: panes - 1 }, (_, i) => -s[0] / 2 + (s[0] / panes) * (i + 1));
   return (
     <group position={p}>
       <mesh>
@@ -108,30 +147,96 @@ function GlassPanel({ p, s }: { p: V3; s: V3 }) {
         <meshStandardMaterial color="#bfe0ff" transparent opacity={0.16} roughness={0.08} metalness={0.1} />
       </mesh>
       <Box p={[0, s[1] / 2 - 0.03, 0]} s={[s[0] + 0.02, 0.06, s[2] + 0.02]} c={FRAME} />
+      {mullions.map((x) => <Box key={x} p={[x, 0, 0]} s={[0.04, s[1], s[2] + 0.02]} c={FRAME} />)}
+      {full && (
+        <>
+          {/* Pastki rels (plintus o'rnida) */}
+          <Box p={[0, -s[1] / 2 + 0.04, 0]} s={[s[0] + 0.02, 0.08, s[2] + 0.02]} c={FRAME} />
+          {/* Matli chiziq — shaffof emas (statik birlashmaga qo'shiladi) */}
+          <Box p={[0, FROST_Y - p[1], 0]} s={[s[0], 0.07, s[2] + 0.01]} c="#e4e9ed" rough={0.7} />
+        </>
+      )}
     </group>
   );
 }
-function GlassWallX({ x0, x1, z, door = 2 }: { x0: number; x1: number; z: number; door?: number }) {
-  const cx = (x0 + x1) / 2;
-  const seg = Math.max(0.01, (x1 - x0 - door) / 2);
+function GlassWallX({ room, cut }: { room: RoomDef; cut: boolean }) {
+  const { front: z } = roomZ(room);
+  const { x0, x1, doorW: door } = room;
+  const cx = room.doorX;
+  const segL = Math.max(0.01, cx - door / 2 - x0);
+  const segR = Math.max(0.01, x1 - (cx + door / 2));
+  const openH = WALL_H - 0.3;
+  const leaf = doorLeaf(room); // WallX bilan bir xil (yo'lakka ochiladi)
+  const swing = leaf.swing;
+  const W = leaf.w;
+  if (cut) {
+    const h = ISO_WALL_H;
+    return (
+      <group>
+        <GlassPanel p={[cx - (door / 2 + segL / 2), h / 2, z]} s={[segL, h, 0.08]} />
+        <GlassPanel p={[cx + (door / 2 + segR / 2), h / 2, z]} s={[segR, h, 0.08]} />
+        <Box p={[cx - door / 2, h / 2, z]} s={[0.1, h, 0.14]} c={FRAME} />
+        <Box p={[cx + door / 2, h / 2, z]} s={[0.1, h, 0.14]} c={FRAME} />
+      </group>
+    );
+  }
   return (
     <group>
-      <GlassPanel p={[cx - (door / 2 + seg / 2), WALL_H / 2, z]} s={[seg, WALL_H, 0.08]} />
-      <GlassPanel p={[cx + (door / 2 + seg / 2), WALL_H / 2, z]} s={[seg, WALL_H, 0.08]} />
-      <Box p={[cx - door / 2, (WALL_H - 0.3) / 2, z]} s={[0.1, WALL_H - 0.3, 0.14]} c={FRAME} />
-      <Box p={[cx + door / 2, (WALL_H - 0.3) / 2, z]} s={[0.1, WALL_H - 0.3, 0.14]} c={FRAME} />
+      <GlassPanel p={[cx - (door / 2 + segL / 2), WALL_H / 2, z]} s={[segL, WALL_H, 0.08]} />
+      <GlassPanel p={[cx + (door / 2 + segR / 2), WALL_H / 2, z]} s={[segR, WALL_H, 0.08]} />
+      <Box p={[cx - door / 2, openH / 2, z]} s={[0.1, openH, 0.14]} c={FRAME} />
+      <Box p={[cx + door / 2, openH / 2, z]} s={[0.1, openH, 0.14]} c={FRAME} />
+      {/* Eshik ustidagi shisha (transom) va rom tepasi */}
+      <GlassPanel p={[cx, openH + 0.15, z]} s={[door, 0.3, 0.08]} full={false} />
+      <Box p={[cx, openH + 0.03, z]} s={[door + 0.1, 0.06, 0.14]} c={FRAME} />
+      {/* Oynali eshik tavaqasi (S8-4) — ingichka rom + shisha, deyarli tekis ochilgan */}
+      <group position={[leaf.hx, openH / 2, leaf.hz]} rotation={[0, leaf.ry, 0]}>
+        <mesh position={[W / 2, 0, 0]}>
+          <boxGeometry args={[W - 0.08, openH - 0.12, 0.02]} />
+          <meshStandardMaterial color="#bfe0ff" transparent opacity={0.18} roughness={0.08} metalness={0.1} />
+        </mesh>
+        <Box p={[0.03, 0, 0]} s={[0.06, openH - 0.04, 0.05]} c={FRAME} />
+        <Box p={[W - 0.03, 0, 0]} s={[0.06, openH - 0.04, 0.05]} c={FRAME} />
+        <Box p={[W / 2, (openH - 0.04) / 2 - 0.03, 0]} s={[W, 0.06, 0.05]} c={FRAME} />
+        <Box p={[W / 2, -(openH - 0.04) / 2 + 0.05, 0]} s={[W, 0.1, 0.05]} c={FRAME} />
+        <Box p={[W / 2, FROST_Y - openH / 2, 0]} s={[W - 0.12, 0.07, 0.03]} c="#e4e9ed" rough={0.7} />
+        <Box p={[W - 0.14, -0.05, 0.05 * swing]} s={[0.04, 0.4, 0.04]} c="#c8ccd2" rough={0.35} />
+      </group>
+    </group>
+  );
+}
+
+// Akustik reykali devor (S8-4) — to'q namatli taglik ustida ingichka vertikal
+// yog'och reykalar, bo'luvchi devorning +x yuzida (iso kameraga qaragan tomon).
+// (Birinchi urinish — 3×2 kvadrat panellar oraliq bilan — DERAZAga o'xshab qoldi;
+// derazalar rad etilgan.) Shaffof emas — statik birlashmaga tushadi.
+const SLAT_W = 2.0; // taglik eni (z bo'ylab)
+const SLAT_H = 1.8; // balandligi
+function AcousticPanels({ x, zc, felt, wood }: { x: number; zc: number; felt: string; wood: string }) {
+  const face = x + WALL_T / 2; // devor yuzi
+  const yc = 0.35 + SLAT_H / 2;
+  const n = 14;
+  const step = SLAT_W / n;
+  return (
+    <group>
+      <Box p={[face + 0.01, yc, zc]} s={[0.02, SLAT_H, SLAT_W]} c={felt} rough={1} />
+      {Array.from({ length: n }, (_, i) => (
+        <Box key={i} p={[face + 0.035, yc, zc - SLAT_W / 2 + step * (i + 0.5)]} s={[0.03, SLAT_H, 0.05]} c={wood} rough={0.7} />
+      ))}
     </group>
   );
 }
 
 // ── Jihozlar ──
-export function Plant({ p, scale = 1 }: { p: V3; scale?: number }) {
+// `still` — tebranmaydi: barglar statik birlashmaga tushadi (o'simlik guruhlarida —
+// har tebranadigan o'simlik 6 ta alohida draw call).
+export function Plant({ p, scale = 1, still = false }: { p: V3; scale?: number; still?: boolean }) {
   const leaves = useRef<THREE.Group>(null);
   const ph = useMemo(() => Math.random() * Math.PI * 2, []); // har o'simlik boshqa fazada
   // Yumshoq shamol tebranishi — barglar tuvak ustidan (y=0.4) chayqaladi.
   useFrame((state) => {
     const g = leaves.current;
-    if (!g) return;
+    if (!g || still) return;
     // Kamaytirilgan harakat — barglar tik turadi (bir marta nolga qaytariladi).
     if (useSettings.getState().reducedMotion) {
       if (g.rotation.z !== 0 || g.rotation.x !== 0) { g.rotation.z = 0; g.rotation.x = 0; }
@@ -145,7 +250,7 @@ export function Plant({ p, scale = 1 }: { p: V3; scale?: number }) {
   return (
     <group position={p} scale={scale}>
       <mesh position={[0, 0.2, 0]} castShadow><cylinderGeometry args={[0.22, 0.17, 0.4, 10]} />{M("#b5643c")}</mesh>
-      <group ref={leaves} position={[0, 0.4, 0]}>
+      <group ref={leaves} position={[0, 0.4, 0]} userData={still ? undefined : { noBatch: true }}>
         {[0, 1, 2, 3, 4].map((i) => {
           const a = (i / 5) * Math.PI * 2;
           return <mesh key={i} position={[Math.cos(a) * 0.12, 0.35, Math.sin(a) * 0.12]} rotation={[Math.sin(a) * 0.5, 0, Math.cos(a) * -0.5]} castShadow><coneGeometry args={[0.16, 0.8, 5]} />{M(i % 2 ? "#4a8a52" : "#3c7444")}</mesh>;
@@ -228,17 +333,29 @@ export function Bookshelf({ p, ry = 0 }: { p: V3; ry?: number }) {
   }, []);
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 1.3, 0]} s={[1.2, 2.6, 0.35]} c="#dfdcd4" rough={0.6} />
-      <Box p={[0, 1.3, 0.02]} s={[1.1, 2.5, 0.3]} c="#33373e" />
+      {/* Korpus — panellardan, OLD TOMONI OCHIQ. Ilgari yaxlit quti edi: uning
+          oq old yuzi (z +0.175) kitoblar va taxtalarni to'liq yopib qo'yardi —
+          javonlar oq taxta bo'lib ko'rinardi. */}
+      <Box p={[0, 1.3, -0.16]} s={[1.2, 2.6, 0.03]} c="#dfdcd4" rough={0.6} />
+      {[-0.585, 0.585].map((x) => <Box key={x} p={[x, 1.3, 0]} s={[0.03, 2.6, 0.35]} c="#dfdcd4" rough={0.6} />)}
+      <Box p={[0, 2.585, 0]} s={[1.2, 0.03, 0.35]} c="#dfdcd4" rough={0.6} />
+      <Box p={[0, 0.06, 0]} s={[1.2, 0.12, 0.35]} c="#dfdcd4" rough={0.6} />
+      {/* to'q ichki orqa fon */}
+      <Box p={[0, 1.3, -0.135]} s={[1.14, 2.5, 0.02]} c="#33373e" />
       {/* javon taxtalari */}
       {[0.4, 0.95, 1.5, 2.05].map((y) => <Box key={y} p={[0, y, 0.03]} s={[1.1, 0.03, 0.28]} c="#c8c5bd" />)}
       {books}
     </group>
   );
 }
-function Kitchen({ p, ry = 0 }: { p: V3; ry?: number }) {
+// `part` (S9-2): devorga osilgan qismi bor buyumlar ikkiga bo'linadi — "floor"
+// (poldagi qismi, umumiy birlashmada) va "wall" (devordagi qismi, devor tomoni
+// guruhida: devor shaffof bo'lsa yashiriladi). undefined — hammasi birga.
+type Part = "floor" | "wall" | undefined;
+function Kitchen({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
+      {part !== "wall" && <>
       {/* matte kabinetlar + qora granit usti */}
       <Box p={[0, 0.45, 0]} s={[5, 0.9, 0.7]} c="#e8e6e0" rough={0.5} />
       {[-2, -1, 0, 1, 2].map((x) => <Box key={x} p={[x, 0.45, 0.36]} s={[0.02, 0.86, 0.02]} c="#b8b5ad" />)}
@@ -249,10 +366,13 @@ function Kitchen({ p, ry = 0 }: { p: V3; ry?: number }) {
       {/* baland shkaf + aksent */}
       <Box p={[2.9, 0.95, 0]} s={[0.75, 1.9, 0.7]} c="#eceae4" rough={0.5} />
       <Box p={[2.9, 0.95, 0.36]} s={[0.5, 0.02, 0.02]} c={ACCENT} />
+      </>}
+      {part !== "floor" && <>
       {/* NEON yozuv — "retro diner" districtining imzosi. Faqat emissive
-          (pointLight EMAS) → perf narxi nol, lekin kechаsi kuchli porlaydi. */}
+          (pointLight EMAS) → perf narxi nol, lekin kechasi kuchli porlaydi. */}
       <mesh position={[0, 1.78, -0.3]}><boxGeometry args={[2.1, 0.54, 0.06]} /><meshStandardMaterial color="#191216" roughness={0.5} /></mesh>
       <mesh position={[0, 1.78, -0.26]}><boxGeometry args={[1.78, 0.24, 0.03]} /><meshStandardMaterial color="#ff4d8d" emissive="#ff4d8d" emissiveIntensity={2.8} toneMapped={false} /></mesh>
+      </>}
     </group>
   );
 }
@@ -262,7 +382,7 @@ function Whiteboard({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
       <Box p={[0, 1.4, 0]} s={[1.95, 1.12, 0.07]} c="#161a20" rough={0.4} />
-      {/* Endi JONLI statistika taxtasi (kamerага qaraydi — asosiy displey). */}
+      {/* Endi JONLI statistika taxtasi (kameraga qaraydi — asosiy displey). */}
       <group position={[0, 1.4, 0.05]}><StatsBoard size={[1.74, 0.92]} /></group>
     </group>
   );
@@ -293,8 +413,8 @@ function ModChairAt({ p, ry = 0 }: { p: V3; ry?: number }) {
 export function Painting({ p, ry = 0, c }: { p: V3; ry?: number; c: string }) {
   return <group position={p} rotation={[0, ry, 0]}><Box p={[0, 0, 0]} s={[1.1, 0.8, 0.06]} c="#3a2e22" rough={0.6} /><mesh position={[0, 0, 0.04]}><planeGeometry args={[0.9, 0.6]} /><meshBasicMaterial color={c} /></mesh></group>;
 }
-// Devor soati — yuzi +z (Painting kabi), ry bilan devorга buriladi. Strelkalar
-// HAQIQIY joriy vaqtни ko'rsatadi va jonli yuradi (useFrame — React re-render
+// Devor soati — yuzi +z (Painting kabi), ry bilan devorga buriladi. Strelkalar
+// HAQIQIY joriy vaqtni ko'rsatadi va jonli yuradi (useFrame — React re-render
 // yo'q). Avval qotib turardi (statik 10:10 — "soxta") — endi tirik.
 export function WallClock({ p, ry = 0 }: { p: V3; ry?: number }) {
   const hourRef = useRef<THREE.Group>(null);
@@ -311,8 +431,8 @@ export function WallClock({ p, ry = 0 }: { p: V3; ry?: number }) {
       <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.3, 0.3, 0.06, 22]} />{M("#2a2e35", 0.6)}</mesh>
       <mesh position={[0, 0, 0.035]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.26, 0.26, 0.01, 22]} />{M("#f4f1ea", 0.5)}</mesh>
       {/* Strelkalar markazdan +y (12 tomon) chiqadi; group z bo'ylab buriladi. */}
-      <group ref={hourRef}><Box p={[0, 0.07, 0.05]} s={[0.028, 0.14, 0.012]} c="#23262b" /></group>
-      <group ref={minRef}><Box p={[0, 0.1, 0.052]} s={[0.02, 0.2, 0.012]} c="#3a3f47" /></group>
+      <group ref={hourRef} userData={{ noBatch: true }}><Box p={[0, 0.07, 0.05]} s={[0.028, 0.14, 0.012]} c="#23262b" /></group>
+      <group ref={minRef} userData={{ noBatch: true }}><Box p={[0, 0.1, 0.052]} s={[0.02, 0.2, 0.012]} c="#3a3f47" /></group>
       <mesh position={[0, 0, 0.055]}><cylinderGeometry args={[0.022, 0.022, 0.02, 8]} />{M("#c0392b", 0.4)}</mesh>
     </group>
   );
@@ -332,7 +452,7 @@ function computeBoardStats() {
   return { total: list.length, active, cost, warns };
 }
 function StatsBoard({ size = [1.85, 1.0] as [number, number] }: { size?: [number, number] }) {
-  // PERF: store-churn'ga OBUNA BO'LMAYMIZ (har token yangilanishда emas) — taxta
+  // PERF: store-churn'ga OBUNA BO'LMAYMIZ (har token yangilanishda emas) — taxta
   // 2s'da bir yangilanadi (soniqlar sub-soniya yangilikni talab qilmaydi), shu
   // bilan doim-mount TV+doska buildInsights'ni ortiqcha chaqirmaydi. Faqat qiymat
   // O'ZGARSA setState (aks holda qayta chizmaymiz).
@@ -406,58 +526,66 @@ export function TV({ p, ry = 0 }: { p: V3; ry?: number }) {
 export function StandingLamp({ p }: { p: V3 }) {
   const lampsOn = useDaylight((s) => s.params.lamps);
   return (
-    <group position={p}>
+    <group position={p} userData={{ noBatch: true }}>
       <mesh position={[0, 0.05, 0]}><cylinderGeometry args={[0.2, 0.22, 0.08, 12]} />{M("#3a3f48")}</mesh>
       <mesh position={[0, 0.9, 0]}><cylinderGeometry args={[0.025, 0.025, 1.7, 8]} />{M("#6a6f78", 0.4)}</mesh>
       <mesh position={[0, 1.75, 0]}><coneGeometry args={[0.28, 0.35, 12, 1, true]} /><meshStandardMaterial color="#f0e6c8" emissive="#fff0c0" emissiveIntensity={lampsOn ? 1.7 : 0.35} side={2} /></mesh>
       {/* Shade ostini yopadigan yorug' disk — ilgari konus OCHIQ edi, ichi
           ko'rinib "tugallanmagandek" turardi. Endi u yerdan nur chiqadi. */}
       <mesh position={[0, 1.6, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.25, 16]} /><meshStandardMaterial color="#fff4d0" emissive="#ffe6a0" emissiveIntensity={lampsOn ? 2.2 : 0.6} side={2} toneMapped={false} /></mesh>
-      {/* Tunda yumshoq porlash + haqiqiy nur */}
-      {lampsOn && <>
-        <mesh position={[0, 1.7, 0]}><sphereGeometry args={[0.36, 10, 8]} /><meshBasicMaterial color="#ffe9b0" transparent opacity={0.22} depthWrite={false} /></mesh>
-        <pointLight position={[0, 1.7, 0]} intensity={7} distance={5.5} decay={2} color="#ffd98a" />
-      </>}
+      {/* Tunda yumshoq porlash + poldagi nur dog'i (pointLight emas — S8-3) */}
+      {lampsOn && <mesh position={[0, 1.7, 0]}><sphereGeometry args={[0.36, 10, 8]} /><meshBasicMaterial color="#ffe9b0" transparent opacity={0.22} depthWrite={false} /></mesh>}
+      <LightPools pools={STANDING_LAMP_POOL} />
     </group>
   );
 }
 
-// Shift chirog'i (pendant) — ochiq ofis ustida osilgan. Bulb KUNDUZ ham porlaydi
-// (ilgari to'q konus + o'chiq bulb → "qora uzunchoq" ko'rinardi). Shade iliq och
-// rangда, bulb har doim yorug' (toneMapped=false → haqiqatan porlaydi).
-export function PendantLight({ p }: { p: V3 }) {
+// Osma chiziqli LED chiroq (S8-4) — stol qatorlari bo'ylab (z), shiftdan ikki
+// trosda osilgan. Ilgari bitta qisqa sim + konus + shar edi: 1.78 m da (kalla
+// balandligida) turar, sim shiftga yetmasdi (2.8 m da tugardi) — iso'da havoda
+// "suzib" turgan cho'p, FPV'da ko'z oldida bo'lardi.
+const LAMP_Y = 2.7; // korpus balandligi (stol ustidan ~1.9 m)
+const LAMP_L = 1.6; // uzunligi
+export function PendantLight({ p, ry = 0 }: { p: V3; ry?: number }) {
   const lampsOn = useDaylight((s) => s.params.lamps);
+  const cable = BUILDING.WH - LAMP_Y - 0.03;
   return (
-    <group position={p}>
-      <mesh position={[0, 2.35, 0]}><cylinderGeometry args={[0.012, 0.012, 0.9, 6]} />{M("#2a2e35")}</mesh>
-      {/* Shade — iliq och (lampa abajurıdek), to'q emas */}
-      <mesh position={[0, 1.85, 0]}><coneGeometry args={[0.24, 0.22, 16, 1, true]} /><meshStandardMaterial color="#e6dcc8" roughness={0.6} side={2} /></mesh>
-      {/* Bulb — kunduz ham yonib turadi */}
-      <mesh position={[0, 1.78, 0]}><sphereGeometry args={[0.095, 10, 10]} /><meshStandardMaterial color="#fff4d6" emissive="#ffdf9e" emissiveIntensity={lampsOn ? 2.6 : 1.5} toneMapped={false} /></mesh>
-      {/* Yumshoq halo — kunduz nozik, kechаsi kuchli */}
-      <mesh position={[0, 1.78, 0]}><sphereGeometry args={[0.3, 10, 8]} /><meshBasicMaterial color="#ffe9b0" transparent opacity={lampsOn ? 0.22 : 0.12} depthWrite={false} /></mesh>
-      {lampsOn && <>
-        <pointLight position={[0, 1.78, 0]} intensity={5} distance={5} decay={2} color="#ffd98a" />
-      </>}
+    <group position={p} rotation={[0, ry, 0]}>
+      {/* Korpus va troslar — statik (birlashmaga tushadi). Soya TASHLAMAYDI:
+          derazasiz binoda shift chirog'idan ~3 m uzoqqa tushgan "quyosh" soyasi
+          polda yolg'iz suzib yurgan chiziq bo'lib ko'rinardi. */}
+      <mesh position={[0, LAMP_Y, 0]} scale={[0.14, 0.05, LAMP_L]} geometry={UNIT_BOX} material={stdMat("#2a2e35", { roughness: 0.4 })} receiveShadow />
+      {[-0.6, 0.6].map((z) => (
+        <mesh key={z} position={[0, LAMP_Y + 0.03 + cable / 2, z]}><cylinderGeometry args={[0.006, 0.006, cable, 5]} />{M("#4a4f57", 0.5)}</mesh>
+      ))}
+      {/* Diffuzor — kun/tunga bog'liq porlash (birlashmaga tushmaydi) */}
+      <group userData={{ noBatch: true }}>
+        <mesh position={[0, LAMP_Y - 0.03, 0]}>
+          <boxGeometry args={[0.1, 0.012, LAMP_L - 0.06]} />
+          <meshStandardMaterial color="#fff8ec" emissive="#fff0d0" emissiveIntensity={lampsOn ? 2.4 : 1.1} toneMapped={false} />
+        </mesh>
+      </group>
     </group>
   );
 }
 
 // Shift yoritgich paneli (recessed office light) — pol lampasi o'rniga. Ofisdek
 // tepadan yoritadi: yassi porlab turgan panel + qora ramka, WH=3.4 shift ostida.
-// Emissive TEKIN (yorug' hisoblanmaydi); haqiqiy pointLight faqat kechаsi.
+// Emissive TEKIN (yorug' hisoblanmaydi); kechasi polda nur dog'i (NIGHT_POOLS).
 export function CeilingPanel({ p, w = 2.6, d = 1.3 }: { p: V3; w?: number; d?: number }) {
   const lampsOn = useDaylight((s) => s.params.lamps);
   // Fixtura FAQAT ichkaridan (FPV) ko'rinadi — shift kabi tepadan (iso) yashirin
-  // (ilgari oq panel bo'shliqда "osilib" ko'rinardi). Iso'da faqat pol yorug'ligi
-  // (pointLight, kechаsi) qoladi — bu aynan recessed downlight ko'rinishi.
+  // (ilgari oq panel bo'shliqda "osilib" ko'rinardi). Iso'da faqat pol yorug'ligi
+  // (kechasi nur dog'i) qoladi — bu aynan recessed downlight ko'rinishi.
   const fpv = useOffice((s) => s.cameraMode === "fpv");
   return (
-    <group position={p}>
+    <group position={p} userData={{ noBatch: true }}>
       {fpv && (
         <>
-          {/* Ramka */}
-          <Box p={[0, 3.3, 0]} s={[w + 0.14, 0.05, d + 0.14]} c="#2a2e35" rough={0.4} />
+          {/* Ramka — panel USTIDA (pastdan faqat chekkasi ko'rinadi). Ilgari
+              panel ostida edi va porlovchi yuzani pastdan to'liq yopib, FPV'da
+              qora plita bo'lib ko'rinardi. Soya tashlamaydi (shift chirog'i). */}
+          <mesh position={[0, 3.37, 0]} scale={[w + 0.14, 0.04, d + 0.14]} geometry={UNIT_BOX} material={stdMat("#2a2e35", { roughness: 0.4 })} />
           {/* Porlab turgan panel */}
           <mesh position={[0, 3.34, 0]}>
             <boxGeometry args={[w, 0.05, d]} />
@@ -465,9 +593,503 @@ export function CeilingPanel({ p, w = 2.6, d = 1.3 }: { p: V3; w?: number; d?: n
           </mesh>
         </>
       )}
-      {lampsOn && <pointLight position={[0, 2.9, 0]} intensity={6} distance={7.5} decay={2} color="#ffe9c0" />}
     </group>
   );
+}
+
+// Stol klasteri ajratkichi (S8-5) — qatorlar orasida, stol ustidan 0.43 m baland
+// matoli ekran + alyumin qirra. Monitorlar orqama-orqa uning ikki tomonida.
+function ClusterDivider({ c }: { c: DeskCluster }) {
+  const len = c.cols * DESK_W - 0.06;
+  const y0 = 0.72; // stol usti (Workstation DESK_TOP)
+  const h = 0.43;
+  return (
+    <group position={[c.cx, 0, c.cz]}>
+      <Box p={[0, y0 + h / 2, 0]} s={[len, h, 0.02]} c="#5f6b73" rough={1} />
+      <Box p={[0, y0 + h + 0.01, 0]} s={[len + 0.02, 0.02, 0.03]} c="#b8bcc2" rough={0.35} />
+    </group>
+  );
+}
+
+// ── Ochiq maydon mebeli (ma'lumotdan) ──
+function Reception({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 0.5, 0]} s={[3.2, 1.0, 0.8]} c="#eceae4" rough={0.5} />
+      <Box p={[0, 0.5, 0.42]} s={[2.9, 0.7, 0.02]} c={ACCENT} rough={0.6} />
+      <Box p={[0, 1.06, 0]} s={[3.5, 0.07, 1.05]} c="#20242b" rough={0.3} />
+      {/* logo bloklari */}
+      {[-0.5, 0, 0.5].map((x) => <Box key={x} p={[x, 0.55, 0.44]} s={[0.12, 0.12, 0.02]} c="#ffffff" rough={0.4} />)}
+    </group>
+  );
+}
+// ── S8-5: ochiq maydon jihozlari (lokal old tomoni +z; aylanish rejadan) ──
+const METAL = "#8b929c";
+const DARK = "#2a2e35";
+const CAB = "#d9d6cf"; // shkaf korpusi (stol shkafchalari bilan bir xil)
+const OAK = "#a0784e";
+function CollabTable({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 1.05, 0]} s={[2.4, 0.05, 0.9]} c="#e8e4dc" rough={0.4} />
+      <Box p={[0, 1.02, 0]} s={[2.42, 0.02, 0.92]} c={DARK} rough={0.4} />
+      {[-0.85, 0.85].map((x) => <Box key={x} p={[x, 0.51, 0]} s={[0.08, 1.0, 0.6]} c="#4a4f57" rough={0.45} />)}
+      <Box p={[0, 0.25, 0]} s={[1.7, 0.04, 0.04]} c="#4a4f57" rough={0.45} />
+      {/* Bar stullari — har tomonda 3 ta */}
+      {[-0.78, 0.78].flatMap((z) => [-0.75, 0, 0.75].map((x) => (
+        <group key={`${x},${z}`} position={[x, 0, z]}>
+          <mesh position={[0, 0.76, 0]} castShadow geometry={cyl(0.18, 0.18, 0.05, 14)} material={stdMat("#3a3f47", { roughness: 0.6 })} />
+          <mesh position={[0, 0.38, 0]} geometry={cyl(0.025, 0.025, 0.72, 8)} material={stdMat(METAL, { roughness: 0.35, metalness: 0.5 })} />
+          <mesh position={[0, 0.015, 0]} geometry={cyl(0.2, 0.2, 0.03, 14)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
+        </group>
+      )))}
+    </group>
+  );
+}
+// Mobil stend-up doska — toza (ofisda "soxta faoliyat" ko'rsatilmaydi).
+function StandBoard({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 1.35, -0.006]} s={[1.66, 1.06, 0.02]} c="#b8bcc2" rough={0.35} />
+      <Box p={[0, 1.35, 0.006]} s={[1.6, 1.0, 0.012]} c="#f4f4f2" rough={0.3} />
+      {[-0.85, 0.85].map((x) => (
+        <group key={x}>
+          <Box p={[x, 0.9, 0]} s={[0.04, 1.8, 0.04]} c={METAL} rough={0.35} />
+          <Box p={[x, 0.025, 0]} s={[0.06, 0.04, 0.46]} c="#4a4f57" rough={0.45} />
+        </group>
+      ))}
+      <Box p={[0, 0.83, 0.05]} s={[1.2, 0.03, 0.08]} c="#b8bcc2" rough={0.35} />
+    </group>
+  );
+}
+function CoffeePoint({ p, ry = 0, shelf = true }: { p: V3; ry?: number; shelf?: boolean }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 0.45, 0]} s={[2.0, 0.9, 0.6]} c={CAB} rough={0.5} />
+      {[-0.33, 0.33].map((x) => <Box key={x} p={[x, 0.45, 0.302]} s={[0.006, 0.8, 0.004]} c="#8a8f96" rough={0.6} />)}
+      <Box p={[0, 0.92, 0]} s={[2.04, 0.04, 0.64]} c="#3a3f47" rough={0.3} />
+      {/* Kofe mashinasi */}
+      <Box p={[-0.55, 1.15, -0.05]} s={[0.32, 0.42, 0.36]} c="#1f2329" rough={0.35} />
+      <Box p={[-0.55, 1.24, 0.135]} s={[0.22, 0.1, 0.01]} c="#4a4f57" rough={0.4} />
+      <Box p={[-0.55, 0.96, 0.08]} s={[0.2, 0.02, 0.14]} c="#4a4f57" rough={0.4} />
+      {/* Krujkalar */}
+      {[0.05, 0.22, 0.39].map((x) => <mesh key={x} position={[x, 0.99, 0.08]} castShadow geometry={cyl(0.045, 0.04, 0.1, 12)} material={stdMat("#f2efe9", { roughness: 0.5 })} />)}
+      {/* Devordagi tokcha — ichki devorda; iso kesimda (devor 1.2 m) havoda qolardi */}
+      {shelf && <Box p={[0, 1.75, -0.17]} s={[1.6, 0.04, 0.26]} c={OAK} rough={0.6} />}
+      {shelf && [-0.5, -0.3, 0.45].map((x, i) => <mesh key={x} position={[x, 1.85, -0.17]} geometry={cyl(0.06, 0.06, 0.16, 12)} material={stdMat(["#c8a47a", "#e8e4dc", "#5a7a8c"][i], { roughness: 0.5 })} />)}
+    </group>
+  );
+}
+function PrinterCorner({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[-0.3, 0.33, 0]} s={[0.7, 0.66, 0.6]} c={CAB} rough={0.5} />
+      <Box p={[-0.3, 0.88, 0]} s={[0.62, 0.44, 0.52]} c="#e8e8e6" rough={0.5} />
+      <Box p={[-0.3, 1.105, -0.05]} s={[0.62, 0.01, 0.4]} c="#3a3f47" rough={0.4} />
+      <Box p={[-0.3, 0.8, 0.28]} s={[0.4, 0.02, 0.1]} c="#c8ccd2" rough={0.4} />
+      <Box p={[-0.05, 1.0, 0.262]} s={[0.12, 0.08, 0.01]} c="#1b1f27" rough={0.3} />
+      {/* Yonidagi baland shkaf */}
+      <Box p={[0.45, 0.7, 0]} s={[0.6, 1.4, 0.6]} c="#cfccc4" rough={0.5} />
+      <Box p={[0.45, 0.7, 0.302]} s={[0.006, 1.3, 0.004]} c="#8a8f96" rough={0.6} />
+    </group>
+  );
+}
+function Lockers({ p, ry = 0 }: { p: V3; ry?: number }) {
+  const cols = 6, rows = 3, W = 3.0, H = 1.8;
+  const out: JSX.Element[] = [];
+  for (let c = 1; c < cols; c++) out.push(<Box key={`v${c}`} p={[-W / 2 + (W / cols) * c, 0.9, 0.226]} s={[0.006, H - 0.02, 0.004]} c="#8a8f96" rough={0.6} />);
+  for (let r = 1; r < rows; r++) out.push(<Box key={`h${r}`} p={[0, 0.08 + ((H - 0.08) / rows) * r, 0.226]} s={[W - 0.02, 0.006, 0.004]} c="#8a8f96" rough={0.6} />);
+  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+    out.push(<Box key={`k${c},${r}`} p={[-W / 2 + (W / cols) * (c + 0.8), 0.08 + ((H - 0.08) / rows) * (r + 0.5), 0.236]} s={[0.02, 0.08, 0.015]} c="#5a5f66" rough={0.4} />);
+  }
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 0.94, 0]} s={[W, H - 0.08, 0.45]} c="#c9ccd0" rough={0.5} />
+      <Box p={[0, 0.04, 0.01]} s={[W, 0.08, 0.44]} c="#3a3f47" rough={0.5} />
+      <Box p={[0, 1.81, 0]} s={[W + 0.02, 0.02, 0.47]} c="#9aa0a8" rough={0.4} />
+      {out}
+    </group>
+  );
+}
+function PhoneBooth({ p, ry = 0 }: { p: V3; ry?: number }) {
+  const felt = "#4c5f70";
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 1.1, -0.525]} s={[1.1, 2.2, 0.05]} c={felt} rough={1} />
+      {[-0.525, 0.525].map((x) => <Box key={x} p={[x, 1.1, 0]} s={[0.05, 2.2, 1.1]} c={felt} rough={1} />)}
+      <Box p={[0, 2.225, 0]} s={[1.12, 0.05, 1.12]} c={DARK} rough={0.4} />
+      <Box p={[0, 0.03, 0]} s={[1.1, 0.06, 1.1]} c="#3a3f47" rough={0.5} />
+      {/* Ichki yorug'lik chizig'i (doimiy) */}
+      <mesh position={[0, 2.19, 0]} scale={[0.6, 0.01, 0.1]} geometry={UNIT_BOX} material={stdMat("#fff8ec", { emissive: "#fff0d0", emissiveIntensity: 0.9 })} />
+      {/* Ichkarida: tokcha-stol va stul */}
+      <Box p={[0, 0.95, -0.36]} s={[0.9, 0.04, 0.32]} c={OAK} rough={0.6} />
+      <mesh position={[0, 0.6, 0.05]} castShadow geometry={cyl(0.17, 0.17, 0.05, 14)} material={stdMat("#3a3f47", { roughness: 0.6 })} />
+      <mesh position={[0, 0.3, 0.05]} geometry={cyl(0.025, 0.025, 0.58, 8)} material={stdMat(METAL, { roughness: 0.35, metalness: 0.5 })} />
+      {/* Old tomoni — oynali eshik */}
+      {[-0.53, 0.53].map((x) => <Box key={`f${x}`} p={[x, 1.1, 0.53]} s={[0.04, 2.2, 0.04]} c={DARK} rough={0.4} />)}
+      <mesh position={[0, 1.12, 0.53]}>
+        <boxGeometry args={[1.02, 2.1, 0.02]} />
+        <meshStandardMaterial color="#bfe0ff" transparent opacity={0.2} roughness={0.08} metalness={0.1} />
+      </mesh>
+      <Box p={[0.4, 1.05, 0.56]} s={[0.03, 0.35, 0.03]} c="#c8ccd2" rough={0.35} />
+    </group>
+  );
+}
+// Uzun past gultuvak — klaster bilan markaz orasida ajratkich (lokal x bo'ylab).
+function Planter({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 0.25, 0]} s={[2.6, 0.5, 0.4]} c="#3a3f47" rough={0.6} />
+      <Box p={[0, 0.5, 0]} s={[2.5, 0.02, 0.32]} c="#4a3a2a" rough={1} />
+      {[-0.95, -0.32, 0.32, 0.95].map((x, i) => (
+        <mesh key={x} position={[x, 0.68, 0]} castShadow geometry={sphere(0.26 + (i % 2) * 0.04, 8, 6)} material={stdMat(i % 2 ? "#5c8a52" : "#4f7d4a", { roughness: 0.9 })} />
+      ))}
+    </group>
+  );
+}
+function PlantGroup({ p }: { p: V3 }) {
+  return (
+    <group>
+      <Plant p={[p[0] - 0.3, 0, p[2] - 0.25]} scale={1.2} still />
+      <Plant p={[p[0] + 0.35, 0, p[2] - 0.1]} scale={0.9} still />
+      <Plant p={[p[0], 0, p[2] + 0.35]} scale={0.75} still />
+    </group>
+  );
+}
+
+// ── S8-5: xona jihozlari (yuqori qator) ──
+const STEEL_C = "#c8ccd2";
+function Fridge({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 0.95, 0]} s={[0.8, 1.9, 0.7]} c="#e4e6e8" rough={0.35} />
+      <Box p={[0, 1.25, 0.352]} s={[0.78, 0.006, 0.004]} c="#9aa0a8" rough={0.5} />
+      <Box p={[0, 0.95, 0.352]} s={[0.006, 1.86, 0.004]} c="#9aa0a8" rough={0.5} />
+      {[-0.06, 0.06].map((x) => <Box key={x} p={[x, 1.1, 0.37]} s={[0.025, 0.5, 0.03]} c={STEEL_C} rough={0.3} />)}
+    </group>
+  );
+}
+// Peshtaxta ustidagi jihozlar (Kitchen komponenti bilan bir xil markaz, lokal x bo'yicha)
+function KitchenAppliances({ p, ry = 0 }: { p: V3; ry?: number }) {
+  const top = 0.955;
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      {/* Mikroto'lqinli pech */}
+      <Box p={[1.3, top + 0.16, -0.1]} s={[0.5, 0.32, 0.38]} c="#2a2e35" rough={0.4} />
+      <Box p={[1.22, top + 0.16, 0.092]} s={[0.3, 0.2, 0.006]} c="#11151a" rough={0.2} />
+      <Box p={[1.48, top + 0.16, 0.092]} s={[0.08, 0.2, 0.006]} c="#4a4f57" rough={0.4} />
+      {/* Kofe mashinasi */}
+      <Box p={[0.4, top + 0.2, -0.12]} s={[0.3, 0.4, 0.34]} c="#1f2329" rough={0.35} />
+      <Box p={[0.4, top + 0.03, 0.05]} s={[0.18, 0.02, 0.12]} c="#4a4f57" rough={0.4} />
+      {/* Choynak */}
+      <mesh position={[-0.3, top + 0.1, -0.1]} castShadow geometry={cyl(0.08, 0.1, 0.2, 12)} material={stdMat(STEEL_C, { roughness: 0.3, metalness: 0.5 })} />
+    </group>
+  );
+}
+function KitchenIsland({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 0.45, 0]} s={[2.2, 0.9, 0.9]} c="#e8e6e0" rough={0.5} />
+      <Box p={[0, 0.93, 0.05]} s={[2.3, 0.06, 1.05]} c="#20242b" rough={0.3} />
+      {/* Bar stullari — +z tomonda (oyoq uchun peshtaxta 15 sm chiqib turadi) */}
+      {[-0.7, 0, 0.7].map((x) => (
+        <group key={x} position={[x, 0, 0.8]}>
+          <mesh position={[0, 0.7, 0]} castShadow geometry={cyl(0.17, 0.17, 0.05, 14)} material={stdMat("#b87a52", { roughness: 0.6 })} />
+          <mesh position={[0, 0.35, 0]} geometry={cyl(0.025, 0.025, 0.68, 8)} material={stdMat(METAL, { roughness: 0.35, metalness: 0.5 })} />
+          <mesh position={[0, 0.015, 0]} geometry={cyl(0.19, 0.19, 0.03, 14)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
+        </group>
+      ))}
+    </group>
+  );
+}
+function BistroTable({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <mesh position={[0, 0.74, 0]} castShadow geometry={cyl(0.42, 0.42, 0.04, 20)} material={stdMat("#f2efe9", { roughness: 0.4 })} />
+      <mesh position={[0, 0.37, 0]} geometry={cyl(0.04, 0.04, 0.72, 8)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
+      <mesh position={[0, 0.015, 0]} geometry={cyl(0.26, 0.26, 0.03, 16)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
+      {[-0.6, 0.6].map((x) => <group key={x} position={[x, 0, 0]} rotation={[0, x < 0 ? Math.PI / 2 : -Math.PI / 2, 0]}><ModChair /></group>)}
+    </group>
+  );
+}
+// Kredensa + devorga o'rnatilgan ekran (o'chiq — soxta tasvir yo'q)
+function Credenza({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      {part !== "wall" && <>
+      <Box p={[0, 0.36, 0]} s={[1.6, 0.72, 0.45]} c="#3a3f47" rough={0.5} />
+      {[-0.4, 0.4].map((x) => <Box key={x} p={[x, 0.38, 0.227]} s={[0.006, 0.62, 0.004]} c="#22262c" rough={0.6} />)}
+      <Box p={[0, 0.735, 0]} s={[1.62, 0.03, 0.47]} c={OAK} rough={0.6} />
+      </>}
+      {/* Ekran: ochroq hoshiya — usiz o'chiq ekran devorda qora teshik/eshikdek ko'rinardi */}
+      {part !== "floor" && <>
+      <Box p={[0, 1.55, -0.205]} s={[1.56, 0.96, 0.04]} c="#7a7f87" rough={0.4} />
+      <Box p={[0, 1.55, -0.18]} s={[1.4, 0.8, 0.02]} c="#262c35" rough={0.2} />
+      </>}
+    </group>
+  );
+}
+function HandDryer({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      {part !== "floor" && <>
+      <Box p={[0, 1.25, 0.06]} s={[0.28, 0.32, 0.12]} c="#eef2f4" rough={0.3} />
+      <Box p={[0, 1.12, 0.1]} s={[0.18, 0.03, 0.05]} c="#9aa0a8" rough={0.4} />
+      </>}
+      {/* axlat qutisi */}
+      {part !== "wall" && <mesh position={[0.45, 0.25, 0.2]} castShadow geometry={cyl(0.16, 0.14, 0.5, 14)} material={stdMat("#9aa0a8", { roughness: 0.4, metalness: 0.3 })} />}
+    </group>
+  );
+}
+// Kabel lotogi — javon qatori ustida (havoda suzmaydi: javonlarga tayangan)
+function CableTray({ p, ry = 0 }: { p: V3; ry?: number }) {
+  const L = 11;
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 2.08, 0]} s={[L, 0.03, 0.3]} c="#9aa0a8" rough={0.4} />
+      {[-0.15, 0.15].map((z) => <Box key={z} p={[0, 2.13, z]} s={[L, 0.08, 0.015]} c="#9aa0a8" rough={0.4} />)}
+      {/* kabel to'plami */}
+      <Box p={[0, 2.12, -0.04]} s={[L - 0.1, 0.05, 0.08]} c="#2f5d8a" rough={0.7} />
+      <Box p={[0, 2.12, 0.06]} s={[L - 0.1, 0.04, 0.06]} c="#c9a227" rough={0.7} />
+    </group>
+  );
+}
+function Ups({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 0.55, 0]} s={[0.55, 1.1, 0.65]} c="#1f2329" rough={0.4} />
+      <Box p={[0, 0.85, 0.327]} s={[0.22, 0.12, 0.006]} c="#0d1a12" rough={0.2} />
+      {[-0.1, 0, 0.1].map((y) => <Box key={y} p={[0, 0.4 + y, 0.327]} s={[0.4, 0.02, 0.006]} c="#3a3f47" rough={0.5} />)}
+    </group>
+  );
+}
+
+// ── S8-5: xona jihozlari (pastki qator) + resepshn ──
+function Armchair({ p, ry = 0, c = "#7a5a44" }: { p: V3; ry?: number; c?: string }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 0.22, 0]} s={[0.8, 0.26, 0.75]} c={c} rough={0.85} />
+      <Box p={[0, 0.4, 0.05]} s={[0.58, 0.12, 0.6]} c={c} rough={0.75} />
+      <Box p={[0, 0.62, -0.31]} s={[0.8, 0.56, 0.14]} c={c} rough={0.85} />
+      {[-0.34, 0.34].map((x) => <Box key={x} p={[x, 0.46, 0]} s={[0.12, 0.22, 0.72]} c={c} rough={0.85} />)}
+      {[-0.32, 0.32].flatMap((x) => [-0.28, 0.28].map((z) => <Box key={`${x},${z}`} p={[x, 0.04, z]} s={[0.05, 0.08, 0.05]} c="#3a2e22" rough={0.6} />))}
+    </group>
+  );
+}
+function SideTable({ p }: { p: V3 }) {
+  return (
+    <group position={p}>
+      <mesh position={[0, 0.5, 0]} castShadow geometry={cyl(0.26, 0.26, 0.04, 18)} material={stdMat(OAK, { roughness: 0.6 })} />
+      <mesh position={[0, 0.25, 0]} geometry={cyl(0.03, 0.03, 0.48, 8)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
+      <mesh position={[0, 0.015, 0]} geometry={cyl(0.18, 0.18, 0.03, 14)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
+    </group>
+  );
+}
+function BeanBag({ p, c = "#c46a4a" }: { p: V3; c?: string }) {
+  return (
+    <group position={p}>
+      <mesh position={[0, 0.22, 0]} scale={[1, 0.62, 1]} castShadow geometry={sphere(0.4, 12, 9)} material={stdMat(c, { roughness: 0.95 })} />
+      <mesh position={[0, 0.42, -0.12]} scale={[1, 0.6, 0.7]} geometry={sphere(0.26, 10, 8)} material={stdMat(c, { roughness: 0.95 })} />
+    </group>
+  );
+}
+function TvConsole({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 0.26, 0]} s={[1.6, 0.44, 0.42]} c="#3a3f47" rough={0.5} />
+      <Box p={[0, 0.49, 0]} s={[1.62, 0.03, 0.44]} c={OAK} rough={0.6} />
+      {[-0.4, 0.4].map((x) => <Box key={x} p={[x, 0.26, 0.212]} s={[0.006, 0.36, 0.004]} c="#22262c" rough={0.6} />)}
+      {[-0.7, 0.7].map((x) => <Box key={`l${x}`} p={[x, 0.02, 0]} s={[0.05, 0.04, 0.38]} c="#22262c" rough={0.6} />)}
+    </group>
+  );
+}
+// Logotip paneli — mahsulotning abstrakt belgisi (resepshn stolidagi oq
+// bloklar bilan bir xil uslub; yozuv yo'q).
+function LogoWall({ p, ry = 0 }: { p: V3; ry?: number }) {
+  return (
+    <group position={p} rotation={[0, ry, 0]}>
+      <Box p={[0, 1.7, 0]} s={[2.4, 0.9, 0.03]} c={ACCENT} rough={0.6} />
+      {[-0.5, 0, 0.5].map((x) => <Box key={x} p={[x, 1.7, 0.025]} s={[0.24, 0.24, 0.02]} c="#ffffff" rough={0.4} />)}
+    </group>
+  );
+}
+
+// ── Xona belgilari (S8-5) — eshik yonidagi osma, ikki tomonlama ──
+// Nomlar joriy tilda (i18n "room.<key>"), hammasi BITTA kanvas atlasida va
+// BITTA mesh'da (1 draw call); til almashsa atlas qayta chiziladi. Korpus va
+// kronshteyn — statik qutilar (birlashmaga tushadi). Matn yorug'likdan
+// mustaqil (MeshBasic) — kechasi ham o'qiladi, kunduzi ham bir xil.
+const SIGNS = signPlacements();
+const ISO_SIGNS = isoSignPlacements(); // atlas qatori SIGNS bilan bir tartibda (ROOMS)
+const SIGN_TEXT_W = 0.96;
+const SIGN_TEXT_H = 0.24;
+const ATLAS_W = 512;
+const ATLAS_ROW = 128; // 4:1 — matn maydoni nisbati bilan bir xil (cho'zilmaydi)
+// `cut` (iso): belgi devor ustidagi taxtacha (isoSignPlacements) — devor 1.2 m
+// bo'lganda 2.32 m dagi osma belgi havoda qolardi. FPV'da yo'lakka chiqib turgan belgi.
+function RoomSigns({ cut }: { cut: boolean }) {
+  const lang = useLang((s) => s.lang);
+  const tex = useMemo(() => {
+    const cv = document.createElement("canvas");
+    cv.width = ATLAS_W;
+    cv.height = ATLAS_ROW * SIGNS.length;
+    const ctx = cv.getContext("2d")!;
+    SIGNS.forEach((sg, i) => {
+      const y = i * ATLAS_ROW;
+      ctx.fillStyle = "#2a2e35";
+      ctx.fillRect(0, y, ATLAS_W, ATLAS_ROW);
+      // Xona (district) rangidagi chiziq — pol rangi bilan bog'lanadi
+      const room = ROOMS.find((r) => r.key === sg.key)!;
+      ctx.fillStyle = DISTRICT[room.floor];
+      ctx.fillRect(18, y + 22, 14, ATLAS_ROW - 44);
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const label = translate(lang, `room.${sg.key}` as Key);
+      // Uzun nomlar sig'sin — shrift o'lchami matn eniga qarab kichrayadi
+      let size = 54;
+      ctx.font = `600 ${size}px system-ui, "Segoe UI", sans-serif`;
+      while (ctx.measureText(label).width > ATLAS_W - 90 && size > 24) {
+        size -= 2;
+        ctx.font = `600 ${size}px system-ui, "Segoe UI", sans-serif`;
+      }
+      ctx.fillText(label, ATLAS_W / 2 + 14, y + ATLAS_ROW / 2 + 2);
+    });
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }, [lang]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  const geo = useMemo(() => {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    let n = 0;
+    const quad = (p: number[], v0: number, v1: number) => {
+      pos.push(...p);
+      uv.push(0, v0, 1, v0, 1, v1, 0, v1);
+      const b = n * 4;
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      n++;
+    };
+    if (cut) {
+      ISO_SIGNS.forEach((sg, i) => {
+        const v0 = 1 - (i + 1) / SIGNS.length, v1 = 1 - i / SIGNS.length;
+        const y0 = ISO_WALL_H + (SIGN.h - SIGN_TEXT_H) / 2, y1 = y0 + SIGN_TEXT_H;
+        const xL = sg.xc - SIGN_TEXT_W / 2, xR = sg.xc + SIGN_TEXT_W / 2;
+        // +z yuzi chapdan o'ngga −x→+x o'qiladi, −z yuzi +x→−x
+        quad([xL, y0, sg.z + 0.022, xR, y0, sg.z + 0.022, xR, y1, sg.z + 0.022, xL, y1, sg.z + 0.022], v0, v1);
+        quad([xR, y0, sg.z - 0.022, xL, y0, sg.z - 0.022, xL, y1, sg.z - 0.022, xR, y1, sg.z - 0.022], v0, v1);
+      });
+    }
+    if (!cut) SIGNS.forEach((sg, i) => {
+      const zc = sg.zWall + sg.dir * (SIGN.depth / 2 + 0.03);
+      const v0 = 1 - (i + 1) / SIGNS.length, v1 = 1 - i / SIGNS.length;
+      const y0 = SIGN.y - SIGN_TEXT_H / 2, y1 = SIGN.y + SIGN_TEXT_H / 2;
+      // +x yuzi: o'quvchining o'ng tomoni −z; −x yuzi: o'ng tomoni +z.
+      for (const side of [1, -1]) {
+        const x = sg.x + side * 0.022;
+        const zL = zc + side * (SIGN_TEXT_W / 2), zR = zc - side * (SIGN_TEXT_W / 2);
+        pos.push(x, y0, zL, x, y0, zR, x, y1, zR, x, y1, zL);
+        uv.push(0, v0, 1, v0, 1, v1, 0, v1);
+        const b = n * 4;
+        idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+        n++;
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeBoundingSphere();
+    return g;
+  }, [cut]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), [tex]);
+  useEffect(() => () => mat.dispose(), [mat]);
+  if (cut) {
+    return (
+      <group>
+        {ISO_SIGNS.map((sg) => (
+          <Box key={sg.key} p={[sg.xc, ISO_WALL_H + SIGN.h / 2, sg.z]} s={[SIGN.depth, SIGN.h, 0.04]} c="#2a2e35" rough={0.5} />
+        ))}
+        <mesh geometry={geo} material={mat} raycast={() => {}} userData={{ noBatch: true }} />
+      </group>
+    );
+  }
+  return (
+    <group>
+      {SIGNS.map((sg) => {
+        const zc = sg.zWall + sg.dir * (SIGN.depth / 2 + 0.03);
+        return (
+          <group key={sg.key}>
+            <Box p={[sg.x, SIGN.y, zc]} s={[0.04, SIGN.h, SIGN.depth]} c="#2a2e35" rough={0.5} />
+            {/* devorga mahkamlovchi kronshteyn */}
+            <Box p={[sg.x, SIGN.y + SIGN.h / 2 + 0.03, sg.zWall + sg.dir * (SIGN.depth / 2 + 0.03)]} s={[0.025, 0.025, SIGN.depth + 0.06]} c="#9aa0a8" rough={0.4} />
+          </group>
+        );
+      })}
+      <mesh geometry={geo} material={mat} raycast={() => {}} userData={{ noBatch: true }} />
+    </group>
+  );
+}
+
+/** Ofis rejasidagi buyum → komponent. Yangi tur qo'shilsa shu yerga ham. */
+function FurniturePiece({ it, cut, part }: { it: FurnitureItem; cut: boolean; part?: Part }) {
+  if (cut && isoCutHides(it)) return null;
+  const p: V3 = [it.x, 0, it.z];
+  switch (it.type) {
+    case "reception": return <Reception p={p} ry={it.ry} />;
+    case "plant": return <Plant p={p} scale={it.scale} />;
+    case "collabTable": return <CollabTable p={p} ry={it.ry} />;
+    case "standBoard": return <StandBoard p={p} ry={it.ry} />;
+    case "coffeePoint": return <CoffeePoint p={p} ry={it.ry} shelf={!cut} />;
+    case "printer": return <PrinterCorner p={p} ry={it.ry} />;
+    case "lockers": return <Lockers p={p} ry={it.ry} />;
+    case "phoneBooth": return <PhoneBooth p={p} ry={it.ry} />;
+    case "planter": return <Planter p={p} ry={it.ry} />;
+    case "plantGroup": return <PlantGroup p={p} />;
+    case "fridge": return <Fridge p={p} ry={it.ry} />;
+    case "kitchenAppliances": return <KitchenAppliances p={p} ry={it.ry} />;
+    case "kitchenIsland": return <KitchenIsland p={p} ry={it.ry} />;
+    case "bistroTable": return <BistroTable p={p} ry={it.ry} />;
+    case "credenza": return <Credenza p={p} ry={it.ry} part={part} />;
+    case "handDryer": return <HandDryer p={p} ry={it.ry} part={part} />;
+    case "cableTray": return <CableTray p={p} ry={it.ry} />;
+    case "ups": return <Ups p={p} ry={it.ry} />;
+    case "armchair": return <Armchair p={p} ry={it.ry} />;
+    case "sideTable": return <SideTable p={p} />;
+    case "floorLamp": return <StandingLamp p={p} />;
+    case "beanBag": return <BeanBag p={p} />;
+    case "tvConsole": return <TvConsole p={p} ry={it.ry} />;
+    case "wallTV": return <TV p={[it.x, 1.55, it.z]} ry={it.ry} />;
+    case "logoWall": return <LogoWall p={p} ry={it.ry} />;
+    case "bookshelf": return <Bookshelf p={p} ry={it.ry} />;
+  }
+}
+
+/** Xona dekori (ROOM_DECOR) → komponent. */
+function DecorPiece({ it, cut, part }: { it: DecorItem; cut: boolean; part?: Part }) {
+  if (cut && isoCutHides(it)) return null;
+  // Butunlay devordagi buyumlar — poldagi qismi yo'q
+  if (part === "floor" && (it.type === "painting" || it.type === "wallClock" || it.type === "whiteboard")) return null;
+  const p: V3 = [it.x, 0, it.z];
+  switch (it.type) {
+    case "serverRack": return <ServerRack p={p} ry={it.ry} />;
+    case "coolingUnit": return <CoolingUnit p={p} ry={it.ry} />;
+    case "kitchen": return <Kitchen p={p} ry={it.ry} part={part} />;
+    case "meetingTable": return <MeetingTable p={p} r={it.r} />;
+    case "whiteboard": return <Whiteboard p={p} ry={it.ry} />;
+    case "stall": return <Stall p={p} />;
+    case "sink": return <Sink p={p} ry={it.ry} part={part} />;
+    case "bookshelf": return <Bookshelf p={p} ry={it.ry} />;
+    case "readingTable": return <ReadingTable p={p} />;
+    case "emptyDesk": return <EmptyDesk p={p} ry={it.ry} />;
+    case "plant": return <Plant p={p} scale={it.scale} />;
+    case "sofa": return <Sofa p={p} ry={it.ry} c={it.color} />;
+    case "coffeeTable": return <CoffeeTable p={p} />;
+    case "painting": return <Painting p={[it.x, it.y ?? 1.6, it.z]} ry={it.ry} c={it.color ?? "#c85a3c"} />;
+    case "wallClock": return <WallClock p={[it.x, it.y ?? 2.35, it.z]} ry={it.ry} />;
+  }
 }
 
 // ── YANGI: server rack ──
@@ -506,22 +1128,24 @@ function Toilet({ p, ry = 0 }: { p: V3; ry?: number }) {
     </group>
   );
 }
-function Sink({ p, ry = 0 }: { p: V3; ry?: number }) {
+function Sink({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.42, 0]} s={[0.5, 0.16, 0.4]} c="#eef2f4" />
-      <Box p={[0, 0.2, 0]} s={[0.1, 0.4, 0.1]} c="#dfe3e8" />
-      <Box p={[0, 1.25, -0.16]} s={[0.5, 0.6, 0.03]} c="#a8c8d8" rough={0.2} />
+      {/* Lavabo usti 0.85 m (standart balandlik), oyog'i polgacha */}
+      {part !== "wall" && <Box p={[0, 0.77, 0]} s={[0.5, 0.16, 0.4]} c="#eef2f4" />}
+      {part !== "wall" && <Box p={[0, 0.345, 0]} s={[0.1, 0.69, 0.1]} c="#dfe3e8" />}
+      {part !== "floor" && <Box p={[0, 1.25, -0.16]} s={[0.5, 0.6, 0.03]} c="#a8c8d8" rough={0.2} />}
     </group>
   );
 }
+// Kabina orqasi — bino devori (lokal z −0.85): unitaz bachogi unga taqaladi,
+// yon panellar devordan oldinga chiqadi (hojatxona kabinasidagidek).
 function Stall({ p }: { p: V3 }) {
   return (
     <group position={p}>
-      <Toilet p={[0, 0, 0]} />
-      <Box p={[-0.75, 0.9, -0.2]} s={[0.06, 1.8, 1.6]} c="#c8d0d4" />
-      <Box p={[0.75, 0.9, -0.2]} s={[0.06, 1.8, 1.6]} c="#c8d0d4" />
-      <Box p={[0, 0.9, -1.0]} s={[1.5, 1.8, 0.06]} c="#c8d0d4" />
+      <Toilet p={[0, 0, -0.49]} />
+      <Box p={[-0.75, 0.9, -0.125]} s={[0.06, 1.8, 1.45]} c="#c8d0d4" />
+      <Box p={[0.75, 0.9, -0.125]} s={[0.06, 1.8, 1.45]} c="#c8d0d4" />
     </group>
   );
 }
@@ -540,149 +1164,167 @@ function ReadingTable({ p }: { p: V3 }) {
   );
 }
 
-// District tungi nuri — FAQAT kechаsi mavjud bo'ladi (kunduzда `null` qaytaradi,
-// ya'ni pointLight umuman yaratilmaydi → kunduzги perf narxi NOL). Tunda jami
-// 9 pointLight (2 torsher + 4 pendant + 3 district) — xavfsiz chegara.
-function DistrictLight({ p, c, intensity = 9, distance = 14 }: { p: V3; c: string; intensity?: number; distance?: number }) {
-  const lampsOn = useDaylight((s) => s.params.lamps);
-  if (!lampsOn) return null;
-  return <pointLight position={p} color={c} intensity={intensity} distance={distance} decay={2} />;
+// ── Tungi yorug'lik (S8-3) ──
+// Lampalar joylashuvi — BIR ro'yxat: lampaning o'zi ham, poldagi nur dog'i ham
+// shundan chiziladi. Ilgari har lampa kechasi haqiqiy pointLight edi (11 ta).
+// S8-5: osma chiziqli lampalar — har stol klasteri ustida 2 ta, qatorlar bo'ylab
+// (x); shift panellari — markaziy zona va yon tomonlar.
+const PENDANTS: V3[] = CLUSTERS.flatMap((c): V3[] => [[c.cx - 1.2, 0, c.cz], [c.cx + 1.2, 0, c.cz]]);
+const CEILING_PANELS: V3[] = [[-6, 0, 0], [6, 0, 0], [-19.5, 0, 0], [19.5, 0, 0]];
+const FLOOR_Y = 0.03; // xona pollari (0.02) dan yuqori
+// Dog' kesish chegaralari — ofis rejasidan (CHIZILGAN devor yuzigacha).
+const OPEN_AREA = { x0: -BUILDING.W / 2 + PERIM_VIS_HALF, x1: BUILDING.W / 2 - PERIM_VIS_HALF, z0: -ROOM_LINE + WALL_VIS_HALF, z1: ROOM_LINE - WALL_VIS_HALF };
+function roomClip(key: string): Pool["clip"] {
+  const r = ROOMS.find((x) => x.key === key)!;
+  const { z0, z1 } = roomZ(r);
+  return { x0: r.x0 + WALL_VIS_HALF, x1: r.x1 - WALL_VIS_HALF, z0: z0 + WALL_VIS_HALF, z1: z1 - WALL_VIS_HALF };
 }
+const NIGHT_POOLS: Pool[] = [
+  ...CEILING_PANELS.map(([x, , z]): Pool => ({ x, y: FLOOR_Y, z, r: 4.4, color: "#ffe9c0", k: 0.16, clip: OPEN_AREA })),
+  ...PENDANTS.map(([x, , z]): Pool => ({ x, y: FLOOR_Y, z, r: 3.2, color: "#ffd98a", k: 0.14, clip: OPEN_AREA })),
+  // Server: sovuq ko'k "ma'lumot g'ori" hovuzi
+  { x: -16, y: FLOOR_Y, z: -12.8, r: 6.5, color: "#4fa8ff", k: 0.2, clip: roomClip("server") },
+  // Oshxona: neon yozuvdan pushti porlash — polda va orqa devorda
+  { x: -5, y: FLOOR_Y, z: -13.6, r: 4.2, color: "#ff5c9d", k: 0.16, clip: roomClip("kitchen") },
+  { x: -5, y: 1.9, z: -15.78, r: 3.2, color: "#ff5c9d", k: 0.2, face: "south" },
+  // Kutubxona: to'q yog'och ustida iliq amber "sobor" nuri
+  { x: -17, y: FLOOR_Y, z: 13, r: 6.5, color: "#ffb463", k: 0.2, clip: roomClip("library") },
+];
+const STANDING_LAMP_POOL: Pool[] = [{ x: 0, y: FLOOR_Y, z: 0, r: 3, color: "#ffd98a", k: 0.2 }];
+
+// Bino ichki chegarasi — CHIZILGAN perimetr devor yuzigacha.
+const INTERIOR = { x0: -BUILDING.W / 2 + PERIM_VIS_HALF, x1: BUILDING.W / 2 - PERIM_VIS_HALF, z0: -BUILDING.D / 2 + PERIM_VIS_HALF, z1: BUILDING.D / 2 - PERIM_VIS_HALF };
+// Devor va mebel tagidagi kontakt qorong'iligi (arzon AO) — ofis rejasidan.
+// Devorlar chizilgan yuzidan boshlanadi (to'qnashuv qalinligidan emas — aks
+// holda devor bilan qorong'i tasma orasida ~4 sm yorug' chiziq qolardi).
+// Mebel (S9-3): to'qnashuv to'rtburchaklari emas (ular zaxira bilan katta —
+// tasma mebeldan uzoqda "suzib" turardi), KO'RINADIGAN taglik (SHADE_BASE);
+// faqat polga yaxlit tegadigan buyumlar, torroq va yengilroq tasma.
+const SHADE_SETS: ShadeSet[] = [
+  { rects: wallRects(WALL_VIS_HALF, PERIM_VIS_HALF), width: 0.55, k: 0.28 },
+  { rects: furnitureShadeRects(), width: 0.3, k: 0.22, fill: true },
+];
+// Plintus (qattiq devorlar — shisha old devorlarda pastki rels bor) va eshik ostonalari.
+const BASEBOARD_C = "#6f6a63";
+const BASEBOARDS = baseboardBoxes(wallRects(WALL_VIS_HALF, PERIM_VIS_HALF, false), INTERIOR);
+const THRESHOLDS = thresholdBoxes();
 
 // ── District palitrasi (0.1.5) ───────────────────────────────
 // Muammo: eski pol ranglari hammasi och pastel edi — iso kameradan bir xil
 // bej/kul bo'lib ko'rinardi ("generic quti" hissi). Yechim: har xonaga
 // XARAKTERLI, kontrastli, lekin uyg'un pol. Pol rangi BEPUL (nur emas) va
-// KUNDUZи ham ishlaydi — shu bois district identikasining asosi shu.
-const DISTRICT = {
-  server: "#252a31", // ma'lumot g'ori — deyarli qora (yagona dramatik langar)
-  kitchen: "#7fbcae", // retro diner — moviy-yashil
-  meeting: "#41536b", // boardroom — jiddiy shifer-ko'k
-  bathroom: "#c3dde3", // toza kafel — och akva
-  library: "#6d4c30", // sobor — to'q yong'oq yog'och
-  focus: "#8aa88c", // sokin zona — sage yashil
-  lounge: "#b87a52", // uy — terakota
-  glass: "#dde1e8", // shisha xonalar — salqin och (yengillik = ularning identikasi)
-} as const;
+// KUNDUZi ham ishlaydi — shu bois district identikasining asosi shu.
+// Ranglar va xona chegaralari — ofis rejasidan (officeLayout.ts).
+function RoomFloor({ k }: { k: string }) {
+  const r = ROOMS.find((x) => x.key === k);
+  if (!r) throw new Error(`unknown room ${k}`);
+  const { z0, z1 } = roomZ(r);
+  return <Floor x0={r.x0} x1={r.x1} z0={z0} z1={z1} c={DISTRICT[r.floor]} kind={r.surface} scale={r.surfaceScale} />;
+}
+
+// ── S9-2: tashqi devorga osilgan buyumlar devor bilan birga yashiriladi ──
+const SIDES: PerimSide[] = ["back", "front", "left", "right"];
+function hungSide(it: { type: string; x: number; z: number; ry?: number }): PerimSide | null {
+  return WALL_HUNG.has(it.type) ? perimeterSide(it) : null;
+}
+// Iso'da kamera devor tashqarisiga o'tganda (devor shaffoflashganda, Room.tsx bilan
+// bir qoida) guruh yashirinadi. Ichida o'z statik birlashmasi — draw call oz.
+function WallSide({ side, deps, children }: { side: PerimSide; deps: unknown[]; children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  const fpv = useOffice((s) => s.cameraMode === "fpv");
+  useFrame(({ camera }) => {
+    const g = ref.current;
+    if (g) g.visible = fpv || perimeterOpenCoord(side, camera.position.x, camera.position.z) <= 0;
+  });
+  return (
+    <group ref={ref} userData={{ noBatch: true }}>
+      <StaticBatch deps={deps}>{children}</StaticBatch>
+    </group>
+  );
+}
 
 export default function OfficeDecor() {
+  // Devor rangi (mavzu) o'zgarsa — statik birlashma yangi rang bilan qayta quriladi.
+  const wallColor = useLayout((st) => st.wallColor);
+  // S9-2: iso'da ichki devorlar kesiladi (rejim almashganda birlashma qayta quriladi)
+  const cut = useOffice((st) => st.cameraMode !== "fpv");
   return (
-    <group>
+    <StaticBatch deps={[wallColor, cut]}>
+      {/* Xonalarning old devorlari eshik bilan — ofis rejasidan (ROOMS) */}
+      {ROOMS.map((r) => (r.glass ? <GlassWallX key={r.key} room={r} cut={cut} /> : <WallX key={r.key} room={r} cut={cut} />))}
       {/* ══════ YUQORI QATOR (z[-16,-9.5]) ══════ */}
       {/* Dividerlar */}
-      {[-9, -1, 8, 15].map((x) => <DividerZ key={x} x={x} z0={-16} z1={-9.5} />)}
+      {[-9, -1, 8, 15].map((x) => <DividerZ key={x} x={x} z0={-16} z1={-9.5} cut={cut} />)}
 
       {/* SERVER XONASI [-23,-9] */}
-      <Floor x0={-23} x1={-9} z0={-16} z1={-9.5} c={DISTRICT.server} />
-      <WallX x0={-23} x1={-9} z={-9.5} door={2.6} />
-      {[-21, -19, -17, -15, -13, -11].map((x) => <ServerRack key={x} p={[x, 0, -15.4]} />)}
-      {[-21, -19, -17, -15, -13, -11].map((x) => <ServerRack key={`b${x}`} p={[x, 0, -11]} ry={Math.PI} />)}
-      <CoolingUnit p={[-22.6, 0, -13]} ry={Math.PI / 2} />
-      {/* Tunда: sovuq ko'k "ma'lumot g'ori" hovuzi */}
-      <DistrictLight p={[-16, 2.2, -12.8]} c="#4fa8ff" intensity={10} distance={15} />
+      <RoomFloor k="server" />
 
       {/* OSHXONA [-9,-1] */}
-      <Floor x0={-9} x1={-1} z0={-16} z1={-9.5} c={DISTRICT.kitchen} />
-      <WallX x0={-9} x1={-1} z={-9.5} door={2} />
-      <Kitchen p={[-5, 0, -15.5]} />
-      {/* Tunда: neon yozuvdan taralayotgan pushti porlash */}
-      <DistrictLight p={[-5, 1.9, -14.3]} c="#ff5c9d" intensity={7} distance={11} />
+      <RoomFloor k="kitchen" />
 
       {/* MAJLIS [-1,8] */}
-      <Floor x0={-1} x1={8} z0={-16} z1={-9.5} c={DISTRICT.meeting} />
-      <WallX x0={-1} x1={8} z={-9.5} door={2} />
-      <MeetingTable p={[3.5, 0, -12.5]} />
-      <Whiteboard p={[3.5, 0, -15.82]} />
+      <RoomFloor k="meeting" />
+      {/* Akustik panellar bo'luvchi devorda (0.35–2.15 m) — iso kesimda yo'q */}
+      {!cut && <AcousticPanels x={-1} zc={-12.75} felt="#2f3a44" wood="#a0784e" />}
 
       {/* XOJATXONA [8,15] */}
-      <Floor x0={8} x1={15} z0={-16} z1={-9.5} c={DISTRICT.bathroom} />
-      <WallX x0={8} x1={15} z={-9.5} door={2} />
-      <Stall p={[9.8, 0, -15]} />
-      <Stall p={[11.8, 0, -15]} />
-      <Sink p={[13.6, 0, -15.675]} />
-      <Sink p={[14.4, 0, -15.675]} />
+      <RoomFloor k="bathroom" />
 
       {/* SHISHA XONA A [15,23] */}
-      <Floor x0={15} x1={23} z0={-16} z1={-9.5} c={DISTRICT.glass} />
-      <GlassWallX x0={15} x1={23} z={-9.5} door={2} />
-      <MeetingTable p={[19, 0, -12.8]} r={0.9} />
+      <RoomFloor k="glassA" />
 
       {/* ══════ PAST QATOR (z[9.5,16]) ══════ */}
-      {[-11, -3, 7, 15].map((x) => <DividerZ key={`b${x}`} x={x} z0={9.5} z1={16} />)}
+      {[-11, -3, 7, 15].map((x) => <DividerZ key={`b${x}`} x={x} z0={9.5} z1={16} cut={cut} />)}
 
       {/* KUTUBXONA [-23,-11] */}
-      <Floor x0={-23} x1={-11} z0={9.5} z1={16} c={DISTRICT.library} />
-      <WallX x0={-23} x1={-11} z={9.5} door={2.4} />
-      {[-21.5, -18.5, -15.5].map((x) => <Bookshelf key={x} p={[x, 0, 15.68]} ry={Math.PI} />)}
-      {[-21.5, -18.5, -15.5].map((x) => <Bookshelf key={`c${x}`} p={[x, 0, 11]} />)}
-      <ReadingTable p={[-13.5, 0, 13]} />
-      {/* Tunда: to'q yog'och ustidа iliq amber "sobor" nuri */}
-      <DistrictLight p={[-17, 2.2, 13]} c="#ffb463" intensity={10} distance={15} />
+      <RoomFloor k="library" />
 
       {/* FOKUS [-11,-3] */}
-      <Floor x0={-11} x1={-3} z0={9.5} z1={16} c={DISTRICT.focus} />
-      <WallX x0={-11} x1={-3} z={9.5} door={2} />
-      <EmptyDesk p={[-7, 0, 14.5]} ry={Math.PI} />
-      <Plant p={[-4, 0, 15]} scale={1.0} />
+      <RoomFloor k="focus" />
+      {!cut && <AcousticPanels x={-11} zc={12.75} felt="#3a463c" wood="#b08a5e" />}
 
       {/* DAM OLISH [-3,7] */}
-      <Floor x0={-3} x1={7} z0={9.5} z1={16} c={DISTRICT.lounge} />
-      <WallX x0={-3} x1={7} z={9.5} door={2} />
-      <Sofa p={[2, 0, 15]} c="#4a5568" />
-      <Sofa p={[5.5, 0, 13]} ry={-Math.PI / 2} c="#556070" />
-      <CoffeeTable p={[2, 0, 13]} />
-      {/* ekran xona ichiga (divanlar tomonga, -z) qarasin — devorga emas */}
-      <TV p={[2, 1.7, 15.8]} ry={Math.PI} />
+      <RoomFloor k="lounge" />
+      {/* TV — chap devorda (ROOM_FURNITURE "wallTV"; ilgari bu yerda, divan ortida edi) */}
 
       {/* SHISHA XONA B [7,15] — ofis */}
-      <Floor x0={7} x1={15} z0={9.5} z1={16} c={DISTRICT.glass} />
-      <GlassWallX x0={7} x1={15} z={9.5} door={2} />
-      <EmptyDesk p={[9.5, 0, 14.5]} ry={Math.PI} />
-      <EmptyDesk p={[12.5, 0, 14.5]} ry={Math.PI} />
+      <RoomFloor k="glassB" />
 
       {/* SHISHA XONA C [15,23] — majlis */}
-      <Floor x0={15} x1={23} z0={9.5} z1={16} c={DISTRICT.glass} />
-      <GlassWallX x0={15} x1={23} z={9.5} door={2} />
-      <MeetingTable p={[19, 0, 13]} r={0.9} />
+      <RoomFloor k="glassC" />
 
       {/* ══════ MARKAZ — ochiq ish maydoni ══════ */}
-      {/* Reception */}
-      <group position={[0, 0, 7.5]}>
-        <Box p={[0, 0.5, 0]} s={[3.2, 1.0, 0.8]} c="#eceae4" rough={0.5} />
-        <Box p={[0, 0.5, 0.42]} s={[2.9, 0.7, 0.02]} c={ACCENT} rough={0.6} />
-        <Box p={[0, 1.06, 0]} s={[3.5, 0.07, 1.05]} c="#20242b" rough={0.3} />
-        {/* logo bloklari */}
-        {[-0.5, 0, 0.5].map((x) => <Box key={x} p={[x, 0.55, 0.44]} s={[0.12, 0.12, 0.02]} c="#ffffff" rough={0.4} />)}
-      </group>
-      {/* Markazdagi x=±13 stollar endi AGENT o'rindiqlari (SEATS 7-10) —
-          Workstation ular ustiga stol chizadi (overflow agentlar shu yerda). */}
-      {/* Pol lampalari o'rniga SHIFT yoritgichlari — ofisdek tepadan yoritadi.
-          Markazdagi pendant'larга tegmaydi (x=±4); bular tashqi stollar (x=±13)
-          ustida — ilgari u yer yoritilmagan edi. */}
-      <CeilingPanel p={[-12, 0, -3.2]} />
-      <CeilingPanel p={[-12, 0, 3.2]} />
-      <CeilingPanel p={[12, 0, -3.2]} />
-      <CeilingPanel p={[12, 0, 3.2]} />
-      {/* o'simliklar */}
-      <Plant p={[-16, 0, 6]} scale={1.1} />
-      <Plant p={[16, 0, 6]} scale={1.1} />
-      <Plant p={[-16, 0, -6]} scale={1.1} />
-      <Plant p={[16, 0, -6]} scale={1.1} />
-      <Plant p={[-1.5, 0, 5]} scale={0.9} />
-      <Plant p={[1.5, 0, 5]} scale={0.9} />
+      {/* Ochiq maydon mebeli — ofis rejasidan (OPEN_FURNITURE; to'siqlar ham shundan) */}
+      {OPEN_FURNITURE.map((it, i) => <FurniturePiece key={`of${i}`} it={it} cut={cut} />)}
+      {/* Xona belgilari — eshik yonida, joriy tilda */}
+      <RoomSigns cut={cut} />
+      {/* Xona jihozlari — ofis rejasidan (ROOM_FURNITURE) */}
+      {ROOM_FURNITURE.map((it, i) => <FurniturePiece key={`rf${i}`} it={it} cut={cut} part={hungSide(it) ? "floor" : undefined} />)}
+      {/* Xona dekori va devordagi rasmlar/soat — ofis rejasidan (ROOM_DECOR) */}
+      {ROOM_DECOR.map((it, i) => <DecorPiece key={`rd${i}`} it={it} cut={cut} part={hungSide(it) ? "floor" : undefined} />)}
+      {/* Tashqi devorlarga osilgan qismlar — har devor o'z guruhida (S9-2) */}
+      {SIDES.map((side) => (
+        <WallSide key={side} side={side} deps={[wallColor]}>
+          {ROOM_FURNITURE.map((it, i) => (hungSide(it) === side ? <FurniturePiece key={`rfw${i}`} it={it} cut={cut} part="wall" /> : null))}
+          {ROOM_DECOR.map((it, i) => (hungSide(it) === side ? <DecorPiece key={`rdw${i}`} it={it} cut={cut} part="wall" /> : null))}
+        </WallSide>
+      ))}
+      {/* Agent stollari 4 ta klasterda (officeLayout CLUSTERS → SEATS) —
+          Workstation chizadi. Shift panellari markaziy zona va yon tomonlarda
+          (klasterlar ustida osma chiziqli lampalar bor). */}
+      {CEILING_PANELS.map((p) => <CeilingPanel key={p.join()} p={p} />)}
 
-      {/* Devor rasmlari */}
-      <Painting p={[-22.85, 1.7, 0]} ry={Math.PI / 2} c="#c85a3c" />
-      <Painting p={[22.85, 1.7, 0]} ry={-Math.PI / 2} c="#3a7bc8" />
-      {/* Shift chiroqlari — ochiq ofis ustida (kechаsi porlaydi) */}
-      <PendantLight p={[-4, 0, -3.2]} />
-      <PendantLight p={[4, 0, -3.2]} />
-      <PendantLight p={[-4, 0, 3.2]} />
-      <PendantLight p={[4, 0, 3.2]} />
-      {/* Devor soati + qo'shimcha rasmlar (yon devorlarда, ochiq ofisga qaragan) */}
-      <WallClock p={[-22.85, 2.35, -6]} ry={Math.PI / 2} />
-      <Painting p={[-22.85, 1.6, 6]} ry={Math.PI / 2} c="#5a8c5a" />
-      <Painting p={[22.85, 1.6, -6]} ry={-Math.PI / 2} c="#c8a03a" />
+      {/* Shift chiroqlari — ochiq ofis ustida (kechasi porlaydi) */}
+      {PENDANTS.map((p) => <PendantLight key={p.join()} p={p} ry={Math.PI / 2} />)}
+      {/* Stol klasterlari o'rtasidagi ajratkich ekranlar (o'rindiqlar Workstation'da) */}
+      {CLUSTERS.map((c) => <ClusterDivider key={`${c.cx},${c.cz}`} c={c} />)}
+      {/* Tungi nur dog'lari — barcha lampalar uchun BITTA mesh */}
+      <LightPools pools={NIGHT_POOLS} />
+      {/* Plintus + eshik ostonalari (statik — birlashmaga qo'shiladi) */}
+      {BASEBOARDS.map((b, i) => <Box key={`bb${i}`} p={b.p} s={b.s} c={BASEBOARD_C} rough={0.6} />)}
+      {THRESHOLDS.map((b, i) => <Box key={`th${i}`} p={b.p} s={b.s} c="#9aa0a8" rough={0.35} />)}
+      {/* Devor tagidagi kontakt qorong'iligi — BITTA mesh */}
+      <ContactShade sets={SHADE_SETS} y={0.026} clip={INTERIOR} />
 
       {/* Dekorativ gilamlar — xona mebeli ostida (yassi, yurishga xalaqit yo'q) */}
       <Rug p={[3, 0, 13.6]} w={5} d={3.6} c="#7d4a6b" accent="#a06a8c" />
@@ -690,6 +1332,6 @@ export default function OfficeDecor() {
       <Rug p={[3.5, 0, -12.5]} w={4.6} d={3.6} c="#3f5e7a" accent="#5c82a0" />
       <Rug p={[19, 0, -12.8]} w={3.4} d={3} c="#4a6b4f" accent="#6a8f70" />
       <Rug p={[19, 0, 13]} w={3.4} d={3} c="#8a4038" accent="#ac5c52" />
-    </group>
+    </StaticBatch>
   );
 }

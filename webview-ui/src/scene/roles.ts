@@ -2,6 +2,8 @@
 // Pixel Agents 6 personajini (JIK-A-4 Metro City) chuqur o'rganib,
 // har birini voxel/blokli chibi 3D personaj sifatida qayta yaratamiz.
 
+import { DESK_SEATS, SEATS, type Seat, standingSpots } from "./officeLayout";
+
 export type HairStyle = "short" | "long" | "afro" | "curly" | "medium" | "spiky";
 export type Accessory = "glasses" | "headphones" | "cap" | "beanie" | null;
 
@@ -13,7 +15,7 @@ export interface CharSkin {
   top: string;
   bottom: string;
   shoes: string;
-  /** Aksessuar (per-agent xilma-xillik uchun) — ko'zoynak/naushnik/shляпа. */
+  /** Aksessuar (per-agent xilma-xillik uchun) — ko'zoynak/naushnik/shlyapa. */
   accessory?: Accessory;
 }
 
@@ -40,7 +42,7 @@ export function presetFor(role: string | undefined, seatIndex: number): CharSkin
   return PALETTE[seatIndex % PALETTE.length];
 }
 
-// Rol KALITI (i18n uchun) — aniqlanган rol yoki seat-fallback kaliti.
+// Rol KALITI (i18n uchun) — aniqlangan rol yoki seat-fallback kaliti.
 const ROLE_KEYS = Object.keys(ROLE_PRESETS);
 export function roleKeyFor(role: string | undefined, seatIndex: number): string {
   if (role && ROLE_PRESETS[role]) return role;
@@ -48,7 +50,7 @@ export function roleKeyFor(role: string | undefined, seatIndex: number): string 
 }
 
 // Har ROLning IMZO aksessuari — rol bir qarashda tanilsin (siluetdan). Har
-// rolда 4 variant: birinchisi ustuvor (rol identifikatori), qolganlari id
+// rolda 4 variant: birinchisi ustuvor (rol identifikatori), qolganlari id
 // bo'yicha xilma-xillik (bir xil rolli 2 agent aynan bir xil bo'lmasin).
 //   Tadqiqot/Hujjatlar — olim → ko'zoynak · Backend/Ma'lumot — koder → naushnik
 //   QA — tester → kepka · Frontend — erkin uslub.
@@ -61,9 +63,9 @@ const ROLE_ACCESSORY: Record<string, Accessory[]> = {
   data: ["headphones", "glasses", "headphones", "cap"],
 };
 
-// Rol "energiyasi" — bo'sh vaqtдagi jonlilik (atrofga qarash chastotasi). Olimlar
+// Rol "energiyasi" — bo'sh vaqtdagi jonlilik (atrofga qarash chastotasi). Olimlar
 // (Tadqiqot/Hujjatlar) xotirjam, Frontend/QA faolroq. Faqat mavjud animatsiyani
-// shkalalaydi (PixelPerson).
+// shkalalaydi (HumanFigure).
 const ROLE_ENERGY: Record<string, number> = {
   research: 0.75, docs: 0.75,
   backend: 0.95, data: 0.95,
@@ -99,37 +101,30 @@ export function characterFor(role: string | undefined, seatIndex: number, id: nu
   };
 }
 
-export interface Seat { x: number; z: number; ry: number }
-
-// Ish joylari — hamma markazga qaraydi.
-//  • 1-6: asosiy ikki ustun (chap/o'ng, x=±5.5).
-//  • 7-10: markazdagi qo'shimcha stollar (x=±13) — ofis to'ladi (Variant B).
-export const SEATS: Seat[] = [
-  { x: -5.5, z: -3.2, ry: -Math.PI / 2 },
-  { x: -5.5, z: 0, ry: -Math.PI / 2 },
-  { x: -5.5, z: 3.2, ry: -Math.PI / 2 },
-  { x: 5.5, z: -3.2, ry: Math.PI / 2 },
-  { x: 5.5, z: 0, ry: Math.PI / 2 },
-  { x: 5.5, z: 3.2, ry: Math.PI / 2 },
-  // Qo'shimcha stollar (avval "bo'sh stol" edi — endi overflow agentlar shu yerda)
-  { x: -13, z: -3, ry: -Math.PI / 2 },
-  { x: -13, z: 3, ry: -Math.PI / 2 },
-  { x: 13, z: -3, ry: Math.PI / 2 },
-  { x: 13, z: 3, ry: Math.PI / 2 },
-];
+// O'rindiqlar — ofis rejasidan (officeLayout.ts, yagona manba).
+export { SEATS, type Seat } from "./officeLayout";
 
 /** O'rindiq soni — dinamik (SEATS uzunligidan). */
 export const SEAT_COUNT = SEATS.length;
 
-/** Indeks bo'yicha o'rindiq. SEATS'dan tashqari (juda ko'p agent) — ustma-ust
- *  bo'lmasin uchun markaziy ochiq maydonda neat qator generatsiya qilinadi. */
+/** Stolli o'rindiqlar soni (asosiy 24 + ortiqcha 36). */
+export const DESK_COUNT = DESK_SEATS.length;
+
+/** Indeks bo'yicha o'rindiq (S8-6):
+ *  • 0 … SEAT_COUNT−1 — asosiy klaster stollari (doim chiziladi);
+ *  • … DESK_COUNT−1 — ortiqcha stollar (markaz + yon tomonlar; band bo'lsa chiziladi);
+ *  • DESK_COUNT dan boshlab — stol yo'q: hamkorlik zonasida tik turish joyi
+ *    (joylar tugasa qaytadan boshlanadi — 60 + ~joylar sonidan ko'p agentda). */
 export function seatFor(index: number): Seat {
-  if (index >= 0 && index < SEATS.length) return SEATS[index];
-  const o = index - SEATS.length;
-  const cols = 5;
-  const col = o % cols;
-  const row = Math.floor(o / cols);
-  return { x: -4.4 + col * 2.2, z: -5.2 - row * 2.0, ry: Math.PI };
+  if (index >= 0 && index < DESK_COUNT) return DESK_SEATS[index];
+  const spots = standingSpots();
+  const k = Math.max(0, index - DESK_COUNT);
+  return spots[k % spots.length];
+}
+
+/** Bu indeksdagi agent stolsiz (tik turadi)mi? */
+export function isStandingSeat(index: number): boolean {
+  return index >= DESK_COUNT;
 }
 
 /** Personaj o'tirish nuqtasi (stul markazi, yo'nalishga mos) — Workstation

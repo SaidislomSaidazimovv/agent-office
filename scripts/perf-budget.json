@@ -1,0 +1,55 @@
+{
+  "description": "3D perf budget (Sprint 8). Compared on the steady per-frame draw-call count (callsSteady = min over frames); callsMax (a frame where the shadow map is refreshed) is kept for information. target = S8 goal (informational until reached); baseline = last accepted measurement, guarded with regressionTolerance. Counts only — FPS is not measured headless.",
+  "regressionTolerance": 0.08,
+  "target": {
+    "empty_day": {
+      "callsSteady": 300
+    },
+    "agents8_day": {
+      "callsSteady": 396
+    },
+    "agents8_night": {
+      "callsSteady": 396
+    },
+    "agents24_day": {
+      "callsSteady": 600
+    },
+    "agents8_fpv": {
+      "callsSteady": 396
+    }
+  },
+  "baseline": {
+    "empty_day": {
+      "callsSteady": 135,
+      "callsMax": 135,
+      "meshes": 2221,
+      "materials": 679
+    },
+    "agents8_day": {
+      "callsSteady": 193,
+      "callsMax": 193,
+      "meshes": 2294,
+      "materials": 710
+    },
+    "agents8_night": {
+      "callsSteady": 198,
+      "callsMax": 198,
+      "meshes": 2297,
+      "materials": 712
+    },
+    "agents24_day": {
+      "callsSteady": 304,
+      "callsMax": 304,
+      "meshes": 2434,
+      "materials": 724
+    },
+    "agents8_fpv": {
+      "callsSteady": 86,
+      "callsMax": 86,
+      "meshes": 2413,
+      "materials": 752
+    }
+  },
+  "baselineMeasuredAt": "2026-12-23",
+  "toleranceNote": "8%: first-person steady draw calls vary ~4% between runs (wandering agents enter/leave the view), measured 612-637."
+}
