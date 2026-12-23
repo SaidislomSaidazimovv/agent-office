@@ -1058,8 +1058,9 @@ function Toilet({ p, ry = 0 }: { p: V3; ry?: number }) {
 function Sink({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.42, 0]} s={[0.5, 0.16, 0.4]} c="#eef2f4" />
-      <Box p={[0, 0.2, 0]} s={[0.1, 0.4, 0.1]} c="#dfe3e8" />
+      {/* Lavabo usti 0.85 m (standart balandlik), oyog'i polgacha */}
+      <Box p={[0, 0.77, 0]} s={[0.5, 0.16, 0.4]} c="#eef2f4" />
+      <Box p={[0, 0.345, 0]} s={[0.1, 0.69, 0.1]} c="#dfe3e8" />
       <Box p={[0, 1.25, -0.16]} s={[0.5, 0.6, 0.03]} c="#a8c8d8" rough={0.2} />
     </group>
   );
