@@ -431,6 +431,55 @@ export function isoCutHides(it: { type: string; x: number; z: number; ry?: numbe
     .some((w) => bx > w.x0 - E && bx < w.x1 + E && bz > w.z0 - E && bz < w.z1 + E);
 }
 
+/** Polga yaxlit tegib turgan buyumlarning KO'RINADIGAN taglik qutilari (lokal
+ *  koordinata, old tomoni +z; x/z — markaz siljishi) — mebel kontakt soyasi
+ *  (contactShade, S9-3) shulardan. To'qnashuv oyoq izi (FOOTPRINT) emas: u
+ *  zaxira bilan kattaroq va soya mebeldan uzoqda "suzib" turgan ramka bo'lib
+ *  chiqardi. OfficeDecor'dagi geometriyaga mos — komponent o'zgarsa shu ham.
+ *  Oyoqli (stol, stul) va dumaloq buyumlar yo'q — ularni quyosh soyasi bog'laydi. */
+export const SHADE_BASE: Partial<Record<FurnitureType | DecorType, { x?: number; z?: number; hx: number; hz: number }[]>> = {
+  reception: [{ hx: 1.6, hz: 0.4 }],
+  coffeePoint: [{ hx: 1.0, hz: 0.3 }],
+  printer: [{ x: -0.3, hx: 0.35, hz: 0.3 }, { x: 0.45, hx: 0.3, hz: 0.3 }], // tumba + baland shkaf
+  lockers: [{ hx: 1.5, hz: 0.225 }],
+  phoneBooth: [{ hx: 0.55, hz: 0.55 }],
+  planter: [{ hx: 1.3, hz: 0.2 }],
+  fridge: [{ hx: 0.4, hz: 0.35 }],
+  kitchenIsland: [{ hx: 1.1, hz: 0.45 }],
+  credenza: [{ hx: 0.8, hz: 0.225 }],
+  ups: [{ hx: 0.275, hz: 0.325 }],
+  armchair: [{ hx: 0.4, hz: 0.375 }],
+  tvConsole: [{ hx: 0.8, hz: 0.21 }],
+  bookshelf: [{ hx: 0.6, hz: 0.175 }],
+  serverRack: [{ hx: 0.4, hz: 0.45 }],
+  coolingUnit: [{ hx: 0.5, hz: 0.25 }],
+  kitchen: [{ hx: 2.5, hz: 0.35 }, { x: 2.9, hx: 0.375, hz: 0.35 }], // peshtaxta + baland shkaf
+  sofa: [{ hx: 1.1, hz: 0.45 }],
+};
+
+/** Kontakt soyasi to'rtburchaklari — OPEN_FURNITURE, ROOM_FURNITURE va
+ *  ROOM_DECOR'dagi SHADE_BASE turlari. Faqat to'g'ri burchakli aylanish
+ *  (0, ±π/2, π): qiya buyumning AABB'si haqiqiy shaklidan katta chiqardi. */
+export function furnitureShadeRects(): Rect[] {
+  const out: Rect[] = [];
+  const items: { type: string; x: number; z: number; ry?: number }[] = [...OPEN_FURNITURE, ...ROOM_FURNITURE, ...ROOM_DECOR];
+  for (const it of items) {
+    const base = SHADE_BASE[it.type as keyof typeof SHADE_BASE];
+    if (!base) continue;
+    const ry = it.ry ?? 0;
+    const s = Math.round(Math.sin(ry)), c = Math.round(Math.cos(ry));
+    if (Math.abs(Math.sin(ry) - s) > 1e-6 || Math.abs(Math.cos(ry) - c) > 1e-6) continue;
+    for (const b of base) {
+      const bx = b.x ?? 0, bz = b.z ?? 0;
+      // three: Y o'qi atrofida ry — x' = x·cos + z·sin, z' = −x·sin + z·cos
+      const wx = it.x + bx * c + bz * s, wz = it.z - bx * s + bz * c;
+      const hx = Math.abs(c) * b.hx + Math.abs(s) * b.hz, hz = Math.abs(s) * b.hx + Math.abs(c) * b.hz;
+      out.push({ x0: wx - hx, x1: wx + hx, z0: wz - hz, z1: wz + hz });
+    }
+  }
+  return out;
+}
+
 /** Buyum oyoq izi (aylanishni hisobga olgan AABB); to'siq bo'lmasa null. */
 export function itemRect(it: FurnitureItem): Rect | null {
   const fp = FOOTPRINT[it.type];
