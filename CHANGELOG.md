@@ -3,6 +3,24 @@
 All notable changes to **Agent Office 3D** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Furniture that stood backwards now faces the right way.** The reception
+  desk shows its front to the office, the lounge sofa faces its coffee table,
+  and a server-room UPS faces the aisle like the racks beside it.
+- **Furniture meant for a wall now stands on it.** Toilets sit against the
+  restroom wall, the library's front shelves line the wall beside its door, and
+  the empty desks in the focus room and a glass office meet their back wall.
+- **Open doors no longer run into things.** The kitchen door no longer swings
+  through the printer, and the lounge door moved so it no longer covers the
+  logo panel behind reception.
+- **First person starts with room to move.** The two plants in front of
+  reception moved to the ends of the desk, so a sideways step from the start no
+  longer bumps into one.
+- **Restroom sinks are at counter height** instead of knee height.
+
 ## [0.1.7] — 2026-12-22
 
 The 3D office is rebuilt from the floor up, the office learns to look ahead,
