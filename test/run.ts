@@ -36,7 +36,7 @@ import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
-import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
+import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, perimeterOpenCoord, perimeterSide, WALL_HUNG, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
 import { translate } from "../webview-ui/src/i18n.js";
 import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "../webview-ui/src/scene/architecture.js";
 import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layoutMigrate.js";
@@ -2094,6 +2094,30 @@ test("joylashuv shartnomalari: devorga taqalgan, to'g'ri tomonga qaragan, eshik 
   const got = [...out].sort(), want = [...PLACEMENT_KNOWN].sort();
   const extra = got.filter((x) => !want.includes(x)), fixed = want.filter((x) => !got.includes(x));
   assert.deepEqual(got, want, `yangi buzilish: [${extra.join(", ")}] · tuzatilgan (KNOWN'dan o'chiring): [${fixed.join(", ")}]`);
+});
+
+test("tashqi devorga osilganlar (S9-2): har biri o'z devoriga bog'langan — devor shaffof bo'lsa birga yashirinadi", () => {
+  const items = [...OPEN_FURNITURE, ...ROOM_FURNITURE, ...ROOM_DECOR];
+  const id = (it: { type: string; x: number; z: number }) => `${it.type}@${it.x},${it.z}`;
+  const bySide: Record<string, string[]> = { back: [], front: [], left: [], right: [] };
+  for (const it of items) {
+    if (!WALL_HUNG.has(it.type)) continue;
+    const side = perimeterSide(it);
+    // Havoda qoladigan buyum bo'lmasin: yo tashqi devorda, yo iso kesimda yashirin
+    assert.ok(side !== null || isoCutHides(it), `${id(it)}: tashqi devorda yoki iso kesimda yashirin`);
+    if (side) bySide[side].push(id(it));
+  }
+  for (const k of Object.keys(bySide)) bySide[k].sort();
+  assert.deepEqual(bySide, {
+    back: ["credenza@6.6,-15.6", "handDryer@12.95,-15.8", "kitchen@-5,-15.5", "sink@13.6,-15.675", "sink@14.4,-15.675", "whiteboard@3.5,-15.82"],
+    front: [],
+    left: ["painting@-22.85,6", "wallClock@-22.85,-6"],
+    right: ["painting@22.85,-6", "painting@22.85,0"],
+  });
+  // Standart iso kamera (+x, +z tomonda): o'ng va old devorlar ochiq, orqa va chap — yo'q
+  const cam = { x: 30, z: 30 };
+  assert.ok(perimeterOpenCoord("right", cam.x, cam.z) > 0 && perimeterOpenCoord("front", cam.x, cam.z) > 0);
+  assert.ok(perimeterOpenCoord("back", cam.x, cam.z) < 0 && perimeterOpenCoord("left", cam.x, cam.z) < 0);
 });
 
 test("iso kesim (S9-2): xona belgisi devor ustida — eshik teshigi ustida emas, o'z devor bo'lagi ichida", () => {

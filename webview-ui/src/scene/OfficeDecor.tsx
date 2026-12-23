@@ -11,7 +11,7 @@ import { useDaylight } from "./daylight";
 import { ContactShade, type ShadeSet } from "./contactShade";
 import { type Key, translate, useLang } from "../i18n";
 import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "./architecture";
-import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, ISO_WALL_H, isoCutHides, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, type RoomDef, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
+import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, ISO_WALL_H, isoCutHides, OPEN_FURNITURE, type PerimSide, perimeterOpenCoord, perimeterSide, WALL_HUNG, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, type RoomDef, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
 import { LightPools, type Pool } from "./lightPools";
 import { StaticBatch } from "./StaticBatch";
 import { FLOOR_TEX_SIZE, type FloorKind, floorGeometry, floorTexture } from "./textures";
@@ -348,9 +348,14 @@ export function Bookshelf({ p, ry = 0 }: { p: V3; ry?: number }) {
     </group>
   );
 }
-function Kitchen({ p, ry = 0 }: { p: V3; ry?: number }) {
+// `part` (S9-2): devorga osilgan qismi bor buyumlar ikkiga bo'linadi — "floor"
+// (poldagi qismi, umumiy birlashmada) va "wall" (devordagi qismi, devor tomoni
+// guruhida: devor shaffof bo'lsa yashiriladi). undefined — hammasi birga.
+type Part = "floor" | "wall" | undefined;
+function Kitchen({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
+      {part !== "wall" && <>
       {/* matte kabinetlar + qora granit usti */}
       <Box p={[0, 0.45, 0]} s={[5, 0.9, 0.7]} c="#e8e6e0" rough={0.5} />
       {[-2, -1, 0, 1, 2].map((x) => <Box key={x} p={[x, 0.45, 0.36]} s={[0.02, 0.86, 0.02]} c="#b8b5ad" />)}
@@ -361,10 +366,13 @@ function Kitchen({ p, ry = 0 }: { p: V3; ry?: number }) {
       {/* baland shkaf + aksent */}
       <Box p={[2.9, 0.95, 0]} s={[0.75, 1.9, 0.7]} c="#eceae4" rough={0.5} />
       <Box p={[2.9, 0.95, 0.36]} s={[0.5, 0.02, 0.02]} c={ACCENT} />
+      </>}
+      {part !== "floor" && <>
       {/* NEON yozuv — "retro diner" districtining imzosi. Faqat emissive
           (pointLight EMAS) → perf narxi nol, lekin kechasi kuchli porlaydi. */}
       <mesh position={[0, 1.78, -0.3]}><boxGeometry args={[2.1, 0.54, 0.06]} /><meshStandardMaterial color="#191216" roughness={0.5} /></mesh>
       <mesh position={[0, 1.78, -0.26]}><boxGeometry args={[1.78, 0.24, 0.03]} /><meshStandardMaterial color="#ff4d8d" emissive="#ff4d8d" emissiveIntensity={2.8} toneMapped={false} /></mesh>
+      </>}
     </group>
   );
 }
@@ -805,25 +813,31 @@ function BistroTable({ p, ry = 0 }: { p: V3; ry?: number }) {
   );
 }
 // Kredensa + devorga o'rnatilgan ekran (o'chiq — soxta tasvir yo'q)
-function Credenza({ p, ry = 0 }: { p: V3; ry?: number }) {
+function Credenza({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
+      {part !== "wall" && <>
       <Box p={[0, 0.36, 0]} s={[1.6, 0.72, 0.45]} c="#3a3f47" rough={0.5} />
       {[-0.4, 0.4].map((x) => <Box key={x} p={[x, 0.38, 0.227]} s={[0.006, 0.62, 0.004]} c="#22262c" rough={0.6} />)}
       <Box p={[0, 0.735, 0]} s={[1.62, 0.03, 0.47]} c={OAK} rough={0.6} />
+      </>}
       {/* Ekran: ochroq hoshiya — usiz o'chiq ekran devorda qora teshik/eshikdek ko'rinardi */}
+      {part !== "floor" && <>
       <Box p={[0, 1.55, -0.205]} s={[1.56, 0.96, 0.04]} c="#7a7f87" rough={0.4} />
       <Box p={[0, 1.55, -0.18]} s={[1.4, 0.8, 0.02]} c="#262c35" rough={0.2} />
+      </>}
     </group>
   );
 }
-function HandDryer({ p, ry = 0 }: { p: V3; ry?: number }) {
+function HandDryer({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
+      {part !== "floor" && <>
       <Box p={[0, 1.25, 0.06]} s={[0.28, 0.32, 0.12]} c="#eef2f4" rough={0.3} />
       <Box p={[0, 1.12, 0.1]} s={[0.18, 0.03, 0.05]} c="#9aa0a8" rough={0.4} />
+      </>}
       {/* axlat qutisi */}
-      <mesh position={[0.45, 0.25, 0.2]} castShadow geometry={cyl(0.16, 0.14, 0.5, 14)} material={stdMat("#9aa0a8", { roughness: 0.4, metalness: 0.3 })} />
+      {part !== "wall" && <mesh position={[0.45, 0.25, 0.2]} castShadow geometry={cyl(0.16, 0.14, 0.5, 14)} material={stdMat("#9aa0a8", { roughness: 0.4, metalness: 0.3 })} />}
     </group>
   );
 }
@@ -1020,7 +1034,7 @@ function RoomSigns({ cut }: { cut: boolean }) {
 }
 
 /** Ofis rejasidagi buyum → komponent. Yangi tur qo'shilsa shu yerga ham. */
-function FurniturePiece({ it, cut }: { it: FurnitureItem; cut: boolean }) {
+function FurniturePiece({ it, cut, part }: { it: FurnitureItem; cut: boolean; part?: Part }) {
   if (cut && isoCutHides(it)) return null;
   const p: V3 = [it.x, 0, it.z];
   switch (it.type) {
@@ -1038,8 +1052,8 @@ function FurniturePiece({ it, cut }: { it: FurnitureItem; cut: boolean }) {
     case "kitchenAppliances": return <KitchenAppliances p={p} ry={it.ry} />;
     case "kitchenIsland": return <KitchenIsland p={p} ry={it.ry} />;
     case "bistroTable": return <BistroTable p={p} ry={it.ry} />;
-    case "credenza": return <Credenza p={p} ry={it.ry} />;
-    case "handDryer": return <HandDryer p={p} ry={it.ry} />;
+    case "credenza": return <Credenza p={p} ry={it.ry} part={part} />;
+    case "handDryer": return <HandDryer p={p} ry={it.ry} part={part} />;
     case "cableTray": return <CableTray p={p} ry={it.ry} />;
     case "ups": return <Ups p={p} ry={it.ry} />;
     case "armchair": return <Armchair p={p} ry={it.ry} />;
@@ -1054,17 +1068,19 @@ function FurniturePiece({ it, cut }: { it: FurnitureItem; cut: boolean }) {
 }
 
 /** Xona dekori (ROOM_DECOR) → komponent. */
-function DecorPiece({ it, cut }: { it: DecorItem; cut: boolean }) {
+function DecorPiece({ it, cut, part }: { it: DecorItem; cut: boolean; part?: Part }) {
   if (cut && isoCutHides(it)) return null;
+  // Butunlay devordagi buyumlar — poldagi qismi yo'q
+  if (part === "floor" && (it.type === "painting" || it.type === "wallClock" || it.type === "whiteboard")) return null;
   const p: V3 = [it.x, 0, it.z];
   switch (it.type) {
     case "serverRack": return <ServerRack p={p} ry={it.ry} />;
     case "coolingUnit": return <CoolingUnit p={p} ry={it.ry} />;
-    case "kitchen": return <Kitchen p={p} ry={it.ry} />;
+    case "kitchen": return <Kitchen p={p} ry={it.ry} part={part} />;
     case "meetingTable": return <MeetingTable p={p} r={it.r} />;
     case "whiteboard": return <Whiteboard p={p} ry={it.ry} />;
     case "stall": return <Stall p={p} />;
-    case "sink": return <Sink p={p} ry={it.ry} />;
+    case "sink": return <Sink p={p} ry={it.ry} part={part} />;
     case "bookshelf": return <Bookshelf p={p} ry={it.ry} />;
     case "readingTable": return <ReadingTable p={p} />;
     case "emptyDesk": return <EmptyDesk p={p} ry={it.ry} />;
@@ -1112,13 +1128,13 @@ function Toilet({ p, ry = 0 }: { p: V3; ry?: number }) {
     </group>
   );
 }
-function Sink({ p, ry = 0 }: { p: V3; ry?: number }) {
+function Sink({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
       {/* Lavabo usti 0.85 m (standart balandlik), oyog'i polgacha */}
-      <Box p={[0, 0.77, 0]} s={[0.5, 0.16, 0.4]} c="#eef2f4" />
-      <Box p={[0, 0.345, 0]} s={[0.1, 0.69, 0.1]} c="#dfe3e8" />
-      <Box p={[0, 1.25, -0.16]} s={[0.5, 0.6, 0.03]} c="#a8c8d8" rough={0.2} />
+      {part !== "wall" && <Box p={[0, 0.77, 0]} s={[0.5, 0.16, 0.4]} c="#eef2f4" />}
+      {part !== "wall" && <Box p={[0, 0.345, 0]} s={[0.1, 0.69, 0.1]} c="#dfe3e8" />}
+      {part !== "floor" && <Box p={[0, 1.25, -0.16]} s={[0.5, 0.6, 0.03]} c="#a8c8d8" rough={0.2} />}
     </group>
   );
 }
@@ -1203,6 +1219,27 @@ function RoomFloor({ k }: { k: string }) {
   return <Floor x0={r.x0} x1={r.x1} z0={z0} z1={z1} c={DISTRICT[r.floor]} kind={r.surface} scale={r.surfaceScale} />;
 }
 
+// ── S9-2: tashqi devorga osilgan buyumlar devor bilan birga yashiriladi ──
+const SIDES: PerimSide[] = ["back", "front", "left", "right"];
+function hungSide(it: { type: string; x: number; z: number; ry?: number }): PerimSide | null {
+  return WALL_HUNG.has(it.type) ? perimeterSide(it) : null;
+}
+// Iso'da kamera devor tashqarisiga o'tganda (devor shaffoflashganda, Room.tsx bilan
+// bir qoida) guruh yashirinadi. Ichida o'z statik birlashmasi — draw call oz.
+function WallSide({ side, deps, children }: { side: PerimSide; deps: unknown[]; children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  const fpv = useOffice((s) => s.cameraMode === "fpv");
+  useFrame(({ camera }) => {
+    const g = ref.current;
+    if (g) g.visible = fpv || perimeterOpenCoord(side, camera.position.x, camera.position.z) <= 0;
+  });
+  return (
+    <group ref={ref} userData={{ noBatch: true }}>
+      <StaticBatch deps={deps}>{children}</StaticBatch>
+    </group>
+  );
+}
+
 export default function OfficeDecor() {
   // Devor rangi (mavzu) o'zgarsa — statik birlashma yangi rang bilan qayta quriladi.
   const wallColor = useLayout((st) => st.wallColor);
@@ -1259,9 +1296,16 @@ export default function OfficeDecor() {
       {/* Xona belgilari — eshik yonida, joriy tilda */}
       <RoomSigns cut={cut} />
       {/* Xona jihozlari — ofis rejasidan (ROOM_FURNITURE) */}
-      {ROOM_FURNITURE.map((it, i) => <FurniturePiece key={`rf${i}`} it={it} cut={cut} />)}
+      {ROOM_FURNITURE.map((it, i) => <FurniturePiece key={`rf${i}`} it={it} cut={cut} part={hungSide(it) ? "floor" : undefined} />)}
       {/* Xona dekori va devordagi rasmlar/soat — ofis rejasidan (ROOM_DECOR) */}
-      {ROOM_DECOR.map((it, i) => <DecorPiece key={`rd${i}`} it={it} cut={cut} />)}
+      {ROOM_DECOR.map((it, i) => <DecorPiece key={`rd${i}`} it={it} cut={cut} part={hungSide(it) ? "floor" : undefined} />)}
+      {/* Tashqi devorlarga osilgan qismlar — har devor o'z guruhida (S9-2) */}
+      {SIDES.map((side) => (
+        <WallSide key={side} side={side} deps={[wallColor]}>
+          {ROOM_FURNITURE.map((it, i) => (hungSide(it) === side ? <FurniturePiece key={`rfw${i}`} it={it} cut={cut} part="wall" /> : null))}
+          {ROOM_DECOR.map((it, i) => (hungSide(it) === side ? <DecorPiece key={`rdw${i}`} it={it} cut={cut} part="wall" /> : null))}
+        </WallSide>
+      ))}
       {/* Agent stollari 4 ta klasterda (officeLayout CLUSTERS → SEATS) —
           Workstation chizadi. Shift panellari markaziy zona va yon tomonlarda
           (klasterlar ustida osma chiziqli lampalar bor). */}

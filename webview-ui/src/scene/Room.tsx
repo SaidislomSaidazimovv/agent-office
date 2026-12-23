@@ -5,7 +5,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { useLayout } from "../layoutStore";
 import type { CameraMode } from "../store";
 import { useDaylight } from "./daylight";
-import { BUILDING, PERIM_VIS_HALF } from "./officeLayout";
+import { BUILDING, PERIM_VIS_HALF, perimeterOpenCoord } from "./officeLayout";
 import { FLOOR_TEX_SIZE, floorGeometry, floorTexture } from "./textures";
 
 // ── Ofis xonasi — dollhouse (yopiq bino, iso'da near-devorlar yashirin) ──
@@ -161,10 +161,11 @@ export default function Room({ mode }: { mode: CameraMode }) {
     // bo'ladi (tashqi yuzi ko'ringanda). Aks holda ichki yuzi ko'rinadi → qattiq
     // fon. Chegara 0'da EMAS, devor pozitsiyasida — shu bois face-on ko'rinishda
     // uzoq devorlar to'g'ri qattiq qoladi.
-    applyWall(backM.current, -(cz + D / 2)); // orqa (z=-D/2): kamera z<-D/2 → shaffof
-    applyWall(frontM.current, cz - D / 2); // old  (z=+D/2): kamera z>+D/2 → shaffof
-    applyWall(leftM.current, -(cx + W / 2)); // chap (x=-W/2): kamera x<-W/2 → shaffof
-    applyWall(rightM.current, cx - W / 2); // o'ng (x=+W/2): kamera x>+W/2 → shaffof
+    // (Devorga osilgan buyumlar ham shu qoida bilan yashiriladi — OfficeDecor WallSide.)
+    applyWall(backM.current, perimeterOpenCoord("back", cx, cz)); // orqa (z=-D/2): kamera z<-D/2 → shaffof
+    applyWall(frontM.current, perimeterOpenCoord("front", cx, cz)); // old  (z=+D/2): kamera z>+D/2 → shaffof
+    applyWall(leftM.current, perimeterOpenCoord("left", cx, cz)); // chap (x=-W/2): kamera x<-W/2 → shaffof
+    applyWall(rightM.current, perimeterOpenCoord("right", cx, cz)); // o'ng (x=+W/2): kamera x>+W/2 → shaffof
   });
 
   return (
