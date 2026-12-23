@@ -15,7 +15,7 @@ import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, furnitureShadeRec
 import { LightPools, type Pool } from "./lightPools";
 import { StaticBatch } from "./StaticBatch";
 import { FLOOR_TEX_SIZE, type FloorKind, floorGeometry, floorTexture } from "./textures";
-import { cone, cyl, sphere, stdMat, UNIT_BOX } from "./resources";
+import { cone, cyl, rbox, sphere, stdMat, UNIT_BOX } from "./resources";
 import { visiblePoint } from "./visibility";
 
 // ── Katta ko'p-xonali ofis (server/xojatxona/kutubxona/shisha) ──
@@ -36,7 +36,10 @@ const DESKTOP = "#f2efe9"; // oq stol usti
 const ACCENT = "#4c8bf5"; // ko'k aksent
 
 // Barcha qutilar — BITTA birlik geometriya (scale bilan) + KESHLANGAN material.
-function Box({ p, s, c, rough = 0.9 }: { p: V3; s: V3; c: string; rough?: number }) {
+// `r` (S9-4) — qirralari yumaloq (o'lchami bo'yicha keshlangan geometriya):
+// ko'zga tashlanadigan mebel tanasi va ustlari uchun; mayda detallar oddiy quti.
+function Box({ p, s, c, rough = 0.9, r }: { p: V3; s: V3; c: string; rough?: number; r?: number }) {
+  if (r) return <mesh position={p} geometry={rbox(s[0], s[1], s[2], r)} material={stdMat(c, { roughness: rough })} castShadow receiveShadow />;
   return <mesh position={p} scale={s} geometry={UNIT_BOX} material={stdMat(c, { roughness: rough })} castShadow receiveShadow />;
 }
 
@@ -264,12 +267,12 @@ export function Sofa({ p, ry = 0, c = "#3d4756" }: { p: V3; ry?: number; c?: str
   return (
     <group position={p} rotation={[0, ry, 0]}>
       {/* pastki blok + yumshoq yostiqlar */}
-      <Box p={[0, 0.22, 0]} s={[2.2, 0.24, 0.9]} c={c} rough={0.85} />
-      <Box p={[-0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} c={c} rough={0.7} />
-      <Box p={[0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} c={c} rough={0.7} />
-      <Box p={[0, 0.6, -0.38]} s={[2.2, 0.5, 0.18]} c={c} rough={0.7} />
-      <Box p={[-1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} c={c} rough={0.7} />
-      <Box p={[1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} c={c} rough={0.7} />
+      <Box p={[0, 0.22, 0]} s={[2.2, 0.24, 0.9]} r={0.03} c={c} rough={0.85} />
+      <Box p={[-0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.05} c={c} rough={0.7} />
+      <Box p={[0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.05} c={c} rough={0.7} />
+      <Box p={[0, 0.6, -0.38]} s={[2.2, 0.5, 0.18]} r={0.05} c={c} rough={0.7} />
+      <Box p={[-1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} r={0.05} c={c} rough={0.7} />
+      <Box p={[1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} r={0.05} c={c} rough={0.7} />
       {/* nozik chrome oyoqlar */}
       {[[-0.95, -0.35], [0.95, -0.35], [-0.95, 0.35], [0.95, 0.35]].map(([x, z], i) => (
         <mesh key={i} position={[x, 0.06, z]}><cylinderGeometry args={[0.03, 0.03, 0.12, 8]} />{MM(STEEL)}</mesh>
@@ -357,14 +360,14 @@ function Kitchen({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
     <group position={p} rotation={[0, ry, 0]}>
       {part !== "wall" && <>
       {/* matte kabinetlar + qora granit usti */}
-      <Box p={[0, 0.45, 0]} s={[5, 0.9, 0.7]} c="#e8e6e0" rough={0.5} />
+      <Box p={[0, 0.45, 0]} s={[5, 0.9, 0.7]} r={0.015} c="#e8e6e0" rough={0.5} />
       {[-2, -1, 0, 1, 2].map((x) => <Box key={x} p={[x, 0.45, 0.36]} s={[0.02, 0.86, 0.02]} c="#b8b5ad" />)}
-      <Box p={[0, 0.92, 0]} s={[5.05, 0.07, 0.75]} c="#20242b" rough={0.3} />
+      <Box p={[0, 0.92, 0]} s={[5.05, 0.07, 0.75]} r={0.02} c="#20242b" rough={0.3} />
       <mesh position={[-1.6, 0.94, 0]}><boxGeometry args={[0.7, 0.03, 0.5]} />{MM("#7a8290", 0.2)}</mesh>
       {/* jomkalik kran */}
       <mesh position={[-1.6, 1.1, -0.1]}><cylinderGeometry args={[0.02, 0.02, 0.3, 8]} />{MM("#c8ccd2")}</mesh>
       {/* baland shkaf + aksent */}
-      <Box p={[2.9, 0.95, 0]} s={[0.75, 1.9, 0.7]} c="#eceae4" rough={0.5} />
+      <Box p={[2.9, 0.95, 0]} s={[0.75, 1.9, 0.7]} r={0.02} c="#eceae4" rough={0.5} />
       <Box p={[2.9, 0.95, 0.36]} s={[0.5, 0.02, 0.02]} c={ACCENT} />
       </>}
       {part !== "floor" && <>
@@ -391,7 +394,7 @@ export function EmptyDesk({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
       {/* oq usti + qora aksent qirra */}
-      <Box p={[0, 0.72, 0]} s={[1.4, 0.06, 0.75]} c={DESKTOP} rough={0.4} />
+      <Box p={[0, 0.72, 0]} s={[1.4, 0.06, 0.75]} r={0.015} c={DESKTOP} rough={0.4} />
       <Box p={[0, 0.68, 0]} s={[1.42, 0.03, 0.77]} c="#2a2e35" />
       {/* nozik chrome A-oyoqlar */}
       {[-0.6, 0.6].map((x) => <mesh key={x} position={[x, 0.34, 0]}><boxGeometry args={[0.05, 0.68, 0.64]} />{MM("#4a4f57", 0.4, 0.6)}</mesh>)}
@@ -615,9 +618,9 @@ function ClusterDivider({ c }: { c: DeskCluster }) {
 function Reception({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.5, 0]} s={[3.2, 1.0, 0.8]} c="#eceae4" rough={0.5} />
+      <Box p={[0, 0.5, 0]} s={[3.2, 1.0, 0.8]} r={0.03} c="#eceae4" rough={0.5} />
       <Box p={[0, 0.5, 0.42]} s={[2.9, 0.7, 0.02]} c={ACCENT} rough={0.6} />
-      <Box p={[0, 1.06, 0]} s={[3.5, 0.07, 1.05]} c="#20242b" rough={0.3} />
+      <Box p={[0, 1.06, 0]} s={[3.5, 0.07, 1.05]} r={0.025} c="#20242b" rough={0.3} />
       {/* logo bloklari */}
       {[-0.5, 0, 0.5].map((x) => <Box key={x} p={[x, 0.55, 0.44]} s={[0.12, 0.12, 0.02]} c="#ffffff" rough={0.4} />)}
     </group>
@@ -631,7 +634,7 @@ const OAK = "#a0784e";
 function CollabTable({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 1.05, 0]} s={[2.4, 0.05, 0.9]} c="#e8e4dc" rough={0.4} />
+      <Box p={[0, 1.05, 0]} s={[2.4, 0.05, 0.9]} r={0.02} c="#e8e4dc" rough={0.4} />
       <Box p={[0, 1.02, 0]} s={[2.42, 0.02, 0.92]} c={DARK} rough={0.4} />
       {[-0.85, 0.85].map((x) => <Box key={x} p={[x, 0.51, 0]} s={[0.08, 1.0, 0.6]} c="#4a4f57" rough={0.45} />)}
       <Box p={[0, 0.25, 0]} s={[1.7, 0.04, 0.04]} c="#4a4f57" rough={0.45} />
@@ -665,9 +668,9 @@ function StandBoard({ p, ry = 0 }: { p: V3; ry?: number }) {
 function CoffeePoint({ p, ry = 0, shelf = true }: { p: V3; ry?: number; shelf?: boolean }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.45, 0]} s={[2.0, 0.9, 0.6]} c={CAB} rough={0.5} />
+      <Box p={[0, 0.45, 0]} s={[2.0, 0.9, 0.6]} r={0.015} c={CAB} rough={0.5} />
       {[-0.33, 0.33].map((x) => <Box key={x} p={[x, 0.45, 0.302]} s={[0.006, 0.8, 0.004]} c="#8a8f96" rough={0.6} />)}
-      <Box p={[0, 0.92, 0]} s={[2.04, 0.04, 0.64]} c="#3a3f47" rough={0.3} />
+      <Box p={[0, 0.92, 0]} s={[2.04, 0.04, 0.64]} r={0.015} c="#3a3f47" rough={0.3} />
       {/* Kofe mashinasi */}
       <Box p={[-0.55, 1.15, -0.05]} s={[0.32, 0.42, 0.36]} c="#1f2329" rough={0.35} />
       <Box p={[-0.55, 1.24, 0.135]} s={[0.22, 0.1, 0.01]} c="#4a4f57" rough={0.4} />
@@ -683,13 +686,13 @@ function CoffeePoint({ p, ry = 0, shelf = true }: { p: V3; ry?: number; shelf?: 
 function PrinterCorner({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[-0.3, 0.33, 0]} s={[0.7, 0.66, 0.6]} c={CAB} rough={0.5} />
-      <Box p={[-0.3, 0.88, 0]} s={[0.62, 0.44, 0.52]} c="#e8e8e6" rough={0.5} />
+      <Box p={[-0.3, 0.33, 0]} s={[0.7, 0.66, 0.6]} r={0.015} c={CAB} rough={0.5} />
+      <Box p={[-0.3, 0.88, 0]} s={[0.62, 0.44, 0.52]} r={0.03} c="#e8e8e6" rough={0.5} />
       <Box p={[-0.3, 1.105, -0.05]} s={[0.62, 0.01, 0.4]} c="#3a3f47" rough={0.4} />
       <Box p={[-0.3, 0.8, 0.28]} s={[0.4, 0.02, 0.1]} c="#c8ccd2" rough={0.4} />
       <Box p={[-0.05, 1.0, 0.262]} s={[0.12, 0.08, 0.01]} c="#1b1f27" rough={0.3} />
       {/* Yonidagi baland shkaf */}
-      <Box p={[0.45, 0.7, 0]} s={[0.6, 1.4, 0.6]} c="#cfccc4" rough={0.5} />
+      <Box p={[0.45, 0.7, 0]} s={[0.6, 1.4, 0.6]} r={0.015} c="#cfccc4" rough={0.5} />
       <Box p={[0.45, 0.7, 0.302]} s={[0.006, 1.3, 0.004]} c="#8a8f96" rough={0.6} />
     </group>
   );
@@ -704,7 +707,7 @@ function Lockers({ p, ry = 0 }: { p: V3; ry?: number }) {
   }
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.94, 0]} s={[W, H - 0.08, 0.45]} c="#c9ccd0" rough={0.5} />
+      <Box p={[0, 0.94, 0]} s={[W, H - 0.08, 0.45]} r={0.015} c="#c9ccd0" rough={0.5} />
       <Box p={[0, 0.04, 0.01]} s={[W, 0.08, 0.44]} c="#3a3f47" rough={0.5} />
       <Box p={[0, 1.81, 0]} s={[W + 0.02, 0.02, 0.47]} c="#9aa0a8" rough={0.4} />
       {out}
@@ -717,7 +720,7 @@ function PhoneBooth({ p, ry = 0 }: { p: V3; ry?: number }) {
     <group position={p} rotation={[0, ry, 0]}>
       <Box p={[0, 1.1, -0.525]} s={[1.1, 2.2, 0.05]} c={felt} rough={1} />
       {[-0.525, 0.525].map((x) => <Box key={x} p={[x, 1.1, 0]} s={[0.05, 2.2, 1.1]} c={felt} rough={1} />)}
-      <Box p={[0, 2.225, 0]} s={[1.12, 0.05, 1.12]} c={DARK} rough={0.4} />
+      <Box p={[0, 2.225, 0]} s={[1.12, 0.05, 1.12]} r={0.02} c={DARK} rough={0.4} />
       <Box p={[0, 0.03, 0]} s={[1.1, 0.06, 1.1]} c="#3a3f47" rough={0.5} />
       {/* Ichki yorug'lik chizig'i (doimiy) */}
       <mesh position={[0, 2.19, 0]} scale={[0.6, 0.01, 0.1]} geometry={UNIT_BOX} material={stdMat("#fff8ec", { emissive: "#fff0d0", emissiveIntensity: 0.9 })} />
@@ -739,7 +742,7 @@ function PhoneBooth({ p, ry = 0 }: { p: V3; ry?: number }) {
 function Planter({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.25, 0]} s={[2.6, 0.5, 0.4]} c="#3a3f47" rough={0.6} />
+      <Box p={[0, 0.25, 0]} s={[2.6, 0.5, 0.4]} r={0.03} c="#3a3f47" rough={0.6} />
       <Box p={[0, 0.5, 0]} s={[2.5, 0.02, 0.32]} c="#4a3a2a" rough={1} />
       {[-0.95, -0.32, 0.32, 0.95].map((x, i) => (
         <mesh key={x} position={[x, 0.68, 0]} castShadow geometry={sphere(0.26 + (i % 2) * 0.04, 8, 6)} material={stdMat(i % 2 ? "#5c8a52" : "#4f7d4a", { roughness: 0.9 })} />
@@ -762,7 +765,7 @@ const STEEL_C = "#c8ccd2";
 function Fridge({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.95, 0]} s={[0.8, 1.9, 0.7]} c="#e4e6e8" rough={0.35} />
+      <Box p={[0, 0.95, 0]} s={[0.8, 1.9, 0.7]} r={0.03} c="#e4e6e8" rough={0.35} />
       <Box p={[0, 1.25, 0.352]} s={[0.78, 0.006, 0.004]} c="#9aa0a8" rough={0.5} />
       <Box p={[0, 0.95, 0.352]} s={[0.006, 1.86, 0.004]} c="#9aa0a8" rough={0.5} />
       {[-0.06, 0.06].map((x) => <Box key={x} p={[x, 1.1, 0.37]} s={[0.025, 0.5, 0.03]} c={STEEL_C} rough={0.3} />)}
@@ -775,11 +778,11 @@ function KitchenAppliances({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
       {/* Mikroto'lqinli pech */}
-      <Box p={[1.3, top + 0.16, -0.1]} s={[0.5, 0.32, 0.38]} c="#2a2e35" rough={0.4} />
+      <Box p={[1.3, top + 0.16, -0.1]} s={[0.5, 0.32, 0.38]} r={0.02} c="#2a2e35" rough={0.4} />
       <Box p={[1.22, top + 0.16, 0.092]} s={[0.3, 0.2, 0.006]} c="#11151a" rough={0.2} />
       <Box p={[1.48, top + 0.16, 0.092]} s={[0.08, 0.2, 0.006]} c="#4a4f57" rough={0.4} />
       {/* Kofe mashinasi */}
-      <Box p={[0.4, top + 0.2, -0.12]} s={[0.3, 0.4, 0.34]} c="#1f2329" rough={0.35} />
+      <Box p={[0.4, top + 0.2, -0.12]} s={[0.3, 0.4, 0.34]} r={0.02} c="#1f2329" rough={0.35} />
       <Box p={[0.4, top + 0.03, 0.05]} s={[0.18, 0.02, 0.12]} c="#4a4f57" rough={0.4} />
       {/* Choynak */}
       <mesh position={[-0.3, top + 0.1, -0.1]} castShadow geometry={cyl(0.08, 0.1, 0.2, 12)} material={stdMat(STEEL_C, { roughness: 0.3, metalness: 0.5 })} />
@@ -789,8 +792,8 @@ function KitchenAppliances({ p, ry = 0 }: { p: V3; ry?: number }) {
 function KitchenIsland({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.45, 0]} s={[2.2, 0.9, 0.9]} c="#e8e6e0" rough={0.5} />
-      <Box p={[0, 0.93, 0.05]} s={[2.3, 0.06, 1.05]} c="#20242b" rough={0.3} />
+      <Box p={[0, 0.45, 0]} s={[2.2, 0.9, 0.9]} r={0.015} c="#e8e6e0" rough={0.5} />
+      <Box p={[0, 0.93, 0.05]} s={[2.3, 0.06, 1.05]} r={0.02} c="#20242b" rough={0.3} />
       {/* Bar stullari — +z tomonda (oyoq uchun peshtaxta 15 sm chiqib turadi) */}
       {[-0.7, 0, 0.7].map((x) => (
         <group key={x} position={[x, 0, 0.8]}>
@@ -817,9 +820,9 @@ function Credenza({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
       {part !== "wall" && <>
-      <Box p={[0, 0.36, 0]} s={[1.6, 0.72, 0.45]} c="#3a3f47" rough={0.5} />
+      <Box p={[0, 0.36, 0]} s={[1.6, 0.72, 0.45]} r={0.015} c="#3a3f47" rough={0.5} />
       {[-0.4, 0.4].map((x) => <Box key={x} p={[x, 0.38, 0.227]} s={[0.006, 0.62, 0.004]} c="#22262c" rough={0.6} />)}
-      <Box p={[0, 0.735, 0]} s={[1.62, 0.03, 0.47]} c={OAK} rough={0.6} />
+      <Box p={[0, 0.735, 0]} s={[1.62, 0.03, 0.47]} r={0.012} c={OAK} rough={0.6} />
       </>}
       {/* Ekran: ochroq hoshiya — usiz o'chiq ekran devorda qora teshik/eshikdek ko'rinardi */}
       {part !== "floor" && <>
@@ -857,7 +860,7 @@ function CableTray({ p, ry = 0 }: { p: V3; ry?: number }) {
 function Ups({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.55, 0]} s={[0.55, 1.1, 0.65]} c="#1f2329" rough={0.4} />
+      <Box p={[0, 0.55, 0]} s={[0.55, 1.1, 0.65]} r={0.02} c="#1f2329" rough={0.4} />
       <Box p={[0, 0.85, 0.327]} s={[0.22, 0.12, 0.006]} c="#0d1a12" rough={0.2} />
       {[-0.1, 0, 0.1].map((y) => <Box key={y} p={[0, 0.4 + y, 0.327]} s={[0.4, 0.02, 0.006]} c="#3a3f47" rough={0.5} />)}
     </group>
@@ -868,10 +871,10 @@ function Ups({ p, ry = 0 }: { p: V3; ry?: number }) {
 function Armchair({ p, ry = 0, c = "#7a5a44" }: { p: V3; ry?: number; c?: string }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.22, 0]} s={[0.8, 0.26, 0.75]} c={c} rough={0.85} />
-      <Box p={[0, 0.4, 0.05]} s={[0.58, 0.12, 0.6]} c={c} rough={0.75} />
-      <Box p={[0, 0.62, -0.31]} s={[0.8, 0.56, 0.14]} c={c} rough={0.85} />
-      {[-0.34, 0.34].map((x) => <Box key={x} p={[x, 0.46, 0]} s={[0.12, 0.22, 0.72]} c={c} rough={0.85} />)}
+      <Box p={[0, 0.22, 0]} s={[0.8, 0.26, 0.75]} r={0.04} c={c} rough={0.85} />
+      <Box p={[0, 0.4, 0.05]} s={[0.58, 0.12, 0.6]} r={0.04} c={c} rough={0.75} />
+      <Box p={[0, 0.62, -0.31]} s={[0.8, 0.56, 0.14]} r={0.04} c={c} rough={0.85} />
+      {[-0.34, 0.34].map((x) => <Box key={x} p={[x, 0.46, 0]} s={[0.12, 0.22, 0.72]} r={0.04} c={c} rough={0.85} />)}
       {[-0.32, 0.32].flatMap((x) => [-0.28, 0.28].map((z) => <Box key={`${x},${z}`} p={[x, 0.04, z]} s={[0.05, 0.08, 0.05]} c="#3a2e22" rough={0.6} />))}
     </group>
   );
@@ -896,8 +899,8 @@ function BeanBag({ p, c = "#c46a4a" }: { p: V3; c?: string }) {
 function TvConsole({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.26, 0]} s={[1.6, 0.44, 0.42]} c="#3a3f47" rough={0.5} />
-      <Box p={[0, 0.49, 0]} s={[1.62, 0.03, 0.44]} c={OAK} rough={0.6} />
+      <Box p={[0, 0.26, 0]} s={[1.6, 0.44, 0.42]} r={0.015} c="#3a3f47" rough={0.5} />
+      <Box p={[0, 0.49, 0]} s={[1.62, 0.03, 0.44]} r={0.012} c={OAK} rough={0.6} />
       {[-0.4, 0.4].map((x) => <Box key={x} p={[x, 0.26, 0.212]} s={[0.006, 0.36, 0.004]} c="#22262c" rough={0.6} />)}
       {[-0.7, 0.7].map((x) => <Box key={`l${x}`} p={[x, 0.02, 0]} s={[0.05, 0.04, 0.38]} c="#22262c" rough={0.6} />)}
     </group>
@@ -1107,7 +1110,7 @@ function ServerRack({ p, ry = 0 }: { p: V3; ry?: number }) {
   }, []);
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 1.1, 0]} s={[0.8, 2.2, 0.9]} c="#15181d" rough={0.5} />
+      <Box p={[0, 1.1, 0]} s={[0.8, 2.2, 0.9]} r={0.012} c="#15181d" rough={0.5} />
       {/* Vertikal porlash chizig'i — rack'ni qorong'i polda ajratib turadi (1 mesh) */}
       <mesh position={[-0.3, 1.1, 0.46]}><boxGeometry args={[0.03, 1.9, 0.02]} /><meshStandardMaterial color="#4fa8ff" emissive="#4fa8ff" emissiveIntensity={2.2} toneMapped={false} /></mesh>
       {lights}
@@ -1154,7 +1157,7 @@ function Stall({ p }: { p: V3 }) {
 function ReadingTable({ p }: { p: V3 }) {
   return (
     <group position={p}>
-      <Box p={[0, 0.72, 0]} s={[2.2, 0.06, 1.0]} c={DESKTOP} rough={0.4} />
+      <Box p={[0, 0.72, 0]} s={[2.2, 0.06, 1.0]} r={0.015} c={DESKTOP} rough={0.4} />
       <Box p={[0, 0.68, 0]} s={[2.22, 0.03, 1.02]} c="#2a2e35" />
       {[[-0.95, -0.4], [0.95, -0.4], [-0.95, 0.4], [0.95, 0.4]].map(([x, z], i) => <mesh key={i} position={[x, 0.35, z]}><cylinderGeometry args={[0.035, 0.035, 0.7, 10]} />{MM(STEEL)}</mesh>)}
       {[[-0.6, -0.78], [0.6, -0.78], [-0.6, 0.78], [0.6, 0.78]].map(([x, z], i) => (

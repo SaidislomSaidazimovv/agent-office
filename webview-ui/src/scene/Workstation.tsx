@@ -4,7 +4,7 @@ import type { AgentView } from "../store";
 import { useOffice } from "../store";
 import { clutterLevel } from "./clutter";
 import { useDaylight } from "./daylight";
-import { basicMat, cone, cyl, sphere, stdMat, UNIT_BOX } from "./resources";
+import { basicMat, cone, cyl, rbox, sphere, stdMat, UNIT_BOX } from "./resources";
 import { roleKeyFor, seatFor, STATUS_COLOR } from "./roles";
 
 // ── Ish joyi — MEBEL (personaj AgentAvatar'da, alohida) ──────
@@ -15,7 +15,9 @@ import { roleKeyFor, seatFor, STATUS_COLOR } from "./roles";
 
 const DESK_TOP = 0.72;
 type V3 = [number, number, number];
-function B({ p, s, m, cast = true }: { p?: V3; s: V3; m: THREE.Material; cast?: boolean }) {
+// `r` (S9-4) — qirralari yumaloq (stol usti, tumba).
+function B({ p, s, m, cast = true, r }: { p?: V3; s: V3; m: THREE.Material; cast?: boolean; r?: number }) {
+  if (r) return <mesh position={p} geometry={rbox(s[0], s[1], s[2], r)} material={m} castShadow={cast} />;
   return <mesh position={p} scale={s} geometry={UNIT_BOX} material={m} castShadow={cast} />;
 }
 // Statik (holatga bog'liq bo'lmagan) materiallar — bir marta keshlanadi.
@@ -176,7 +178,7 @@ function Workstation({ seatIndex, agent }: { seatIndex: number; agent?: AgentVie
       onClick={(e) => { e.stopPropagation(); select(agent ? agent.id : null); }}
     >
       {/* Stol usti — oq + qora aksent qirra */}
-      <B p={[0, DESK_TOP, 0]} s={[1.5, 0.06, 0.8]} m={DESK_TOP_M} />
+      <B p={[0, DESK_TOP, 0]} s={[1.5, 0.06, 0.8]} m={DESK_TOP_M} r={0.015} />
       <B p={[0, DESK_TOP - 0.045, 0]} s={[1.52, 0.03, 0.82]} m={DESK_EDGE_M} cast={false} />
       {/* nozik chrome A-oyoqlar */}
       {[-0.64, 0.64].map((x) => <B key={x} p={[x, DESK_TOP / 2 - 0.03, 0]} s={[0.05, DESK_TOP - 0.06, 0.68]} m={LEG_M} />)}
@@ -204,7 +206,7 @@ function Workstation({ seatIndex, agent }: { seatIndex: number; agent?: AgentVie
       </group>
 
       {/* Tortmali shkafcha — stol ostida, o'ng oyoq yonida (odam tizzasiga tegmaydi) */}
-      <B p={[0.42, 0.3, -0.08]} s={[0.36, 0.56, 0.5]} m={PED_M} />
+      <B p={[0.42, 0.3, -0.08]} s={[0.36, 0.56, 0.5]} m={PED_M} r={0.015} />
       <B p={[0.42, 0.2, 0.172]} s={[0.32, 0.008, 0.004]} m={DESK_EDGE_M} cast={false} />
       <B p={[0.42, 0.38, 0.172]} s={[0.32, 0.008, 0.004]} m={DESK_EDGE_M} cast={false} />
 
