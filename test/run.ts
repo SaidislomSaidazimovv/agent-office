@@ -2036,9 +2036,6 @@ const PLACEMENT_KNOWN = [
   "against:emptyDesk@-7,14.5", // fokus/shisha ofis stollari devordan ~1 m
   "against:emptyDesk@9.5,14.5",
   "against:emptyDesk@12.5,14.5",
-  "faces:reception@0,7.5", // logotipli old tomoni logotip devoriga qaragan
-  "faces:ups@-9.6,-11", // o'z qatoridagi javonlarga teskari
-  "faces:sofa@2,15", // devorga qaragan, orqasi kofe stoliga
   "door:kitchen>printer@-7.5,-9.05", // tavaqa printer ichidan o'tadi
   "cover:lounge>logoWall@-1,9.36", // tavaqa logotip panelini to'sadi
   "fpv:start", // ikki o'simlik va resepshn orasida qisilgan

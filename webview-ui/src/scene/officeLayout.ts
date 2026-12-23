@@ -193,7 +193,7 @@ export const FOOTPRINT: Record<FurnitureType, { hx: number; hz: number } | null>
 };
 
 export const OPEN_FURNITURE: FurnitureItem[] = [
-  { type: "reception", x: 0, z: 7.5, faces: [0, 0] },
+  { type: "reception", x: 0, z: 7.5, ry: Math.PI, faces: [0, 0] }, // logotipli old tomoni ofisga, xodim logotip devori tomonida
   { type: "plant", x: -16, z: 6, scale: 1.1 },
   { type: "plant", x: 16, z: 6, scale: 1.1 },
   { type: "plant", x: -16, z: -6, scale: 1.1 },
@@ -251,7 +251,7 @@ export const ROOM_FURNITURE: FurnitureItem[] = [
   { type: "cableTray", x: -16, z: -15.4, room: "server" },
   { type: "cableTray", x: -16, z: -11, room: "server" },
   { type: "ups", x: -9.6, z: -15.45, room: "server", faces: [-9.6, -13.2] },
-  { type: "ups", x: -9.6, z: -11.0, room: "server", faces: [-9.6, -13.2] },
+  { type: "ups", x: -9.6, z: -11.0, ry: Math.PI, room: "server", faces: [-9.6, -13.2] },
   // Kutubxona [-23,-11]: yaqin (perimetr) devordagi javonlar qatori iso kameraga
   // faqat oq orqasini ko'rsatib xonani to'sardi — chap devorga ko'chdi (old tomoni
   // +x, kameraga); bo'shagan yaqin devor yonida past o'qish burchagi.
@@ -327,7 +327,7 @@ export const ROOM_DECOR: DecorItem[] = [
   { type: "emptyDesk", x: -7, z: 14.5, ry: Math.PI, room: "focus", against: true },
   { type: "plant", x: -4, z: 15, scale: 1.0, room: "focus" },
   // Dam olish [-3,7]
-  { type: "sofa", x: 2, z: 15, color: "#4a5568", room: "lounge", faces: [2, 13] },
+  { type: "sofa", x: 2, z: 15, ry: Math.PI, color: "#4a5568", room: "lounge", faces: [2, 13] },
   { type: "sofa", x: 5.5, z: 13, ry: -Math.PI / 2, color: "#556070", room: "lounge", faces: [-2.84, 13] },
   { type: "coffeeTable", x: 2, z: 13, room: "lounge" },
   // Shisha xona B [7,15] — ofis
