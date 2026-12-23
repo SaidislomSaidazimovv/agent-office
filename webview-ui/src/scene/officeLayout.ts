@@ -383,6 +383,23 @@ export const WALL_ITEM_HALF_W: Partial<Record<FurnitureType | DecorType, number>
   handDryer: 0.14,
 };
 
+/** S9-2: iso ko'rinishda ichki devorlar (xona old devorlari, bo'luvchilar, shisha
+ *  devorlar) shu balandlikkacha kesiladi — xonalar ichi ko'rinsin. FPV'da to'liq. */
+export const ISO_WALL_H = 1.2;
+/** Ichki devorga osilgan devor buyumi (WALL_ITEM_HALF_W turi, orqasi ichki devor
+ *  yuzida). Iso kesimda devor ostida qoladi va havoda osilib ko'rinardi — iso'da
+ *  yashiriladi, FPV'da joyida. */
+export function isoCutHides(it: { type: string; x: number; z: number; ry?: number }): boolean {
+  const back = BACK_DEPTH[it.type as keyof typeof BACK_DEPTH];
+  if (back === undefined || WALL_ITEM_HALF_W[it.type as keyof typeof WALL_ITEM_HALF_W] === undefined) return false;
+  const ry = it.ry ?? 0;
+  const bx = it.x - back * Math.sin(ry), bz = it.z - back * Math.cos(ry);
+  const E = 0.06;
+  // wallRects: birinchi 4 tasi — tashqi devorlar (ular kesilmaydi)
+  return wallRects(WALL_VIS_HALF, PERIM_VIS_HALF).slice(4)
+    .some((w) => bx > w.x0 - E && bx < w.x1 + E && bz > w.z0 - E && bz < w.z1 + E);
+}
+
 /** Buyum oyoq izi (aylanishni hisobga olgan AABB); to'siq bo'lmasa null. */
 export function itemRect(it: FurnitureItem): Rect | null {
   const fp = FOOTPRINT[it.type];

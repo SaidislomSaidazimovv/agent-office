@@ -11,7 +11,7 @@ import { useDaylight } from "./daylight";
 import { ContactShade, type ShadeSet } from "./contactShade";
 import { type Key, translate, useLang } from "../i18n";
 import { baseboardBoxes, SIGN, signPlacements, thresholdBoxes } from "./architecture";
-import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, type RoomDef, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
+import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, ISO_WALL_H, isoCutHides, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, type RoomDef, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
 import { LightPools, type Pool } from "./lightPools";
 import { StaticBatch } from "./StaticBatch";
 import { FLOOR_TEX_SIZE, type FloorKind, floorGeometry, floorTexture } from "./textures";
@@ -67,7 +67,9 @@ function Rug({ p, w, d, c = "#9c4a38", accent = "#c1735c" }: { p: V3; w: number;
 // Devor (X bo'ylab) — eshik + ramka + tavaqa.
 // Eshik HAR DOIM markaziy yo'lak (tashqi) tomonga ochiladi — tavaqa geometriyasi
 // ofis rejasidan (doorLeaf): yuqori xonalar (z<0) +z ga, pastki xonalar −z ga.
-function WallX({ room }: { room: RoomDef }) {
+// `cut` (iso): devor ISO_WALL_H gacha past, eshik tavaqasi va to'sin yo'q —
+// xona ichi ko'rinadi. FPV'da to'liq balandlik va eshik.
+function WallX({ room, cut }: { room: RoomDef; cut: boolean }) {
   const { front: z } = roomZ(room);
   const { x0, x1, doorW: door } = room;
   const cx = room.doorX;
@@ -78,6 +80,17 @@ function WallX({ room }: { room: RoomDef }) {
   const swing = leaf.swing;
   const W = leaf.w; // tavaqa eni — teshik eniga mos (deyarli to'ldiradi)
   const openH = WALL_H - 0.3; // teshik balandligi (pol → lintel)
+  if (cut) {
+    const h = ISO_WALL_H;
+    return (
+      <group>
+        <Box p={[cx - (door / 2 + segL / 2), h / 2, z]} s={[segL, h, WALL_T]} c={wc} />
+        <Box p={[cx + (door / 2 + segR / 2), h / 2, z]} s={[segR, h, WALL_T]} c={wc} />
+        <Box p={[cx - door / 2, h / 2, z]} s={[0.1, h, WALL_T + 0.06]} c={FRAME} />
+        <Box p={[cx + door / 2, h / 2, z]} s={[0.1, h, WALL_T + 0.06]} c={FRAME} />
+      </group>
+    );
+  }
   return (
     <group>
       <Box p={[cx - (door / 2 + segL / 2), WALL_H / 2, z]} s={[segL, WALL_H, WALL_T]} c={wc} />
@@ -111,9 +124,10 @@ function WallX({ room }: { room: RoomDef }) {
 }
 
 // Bo'luvchi devor (X qat'iy, eshiksiz)
-function DividerZ({ x, z0, z1 }: { x: number; z0: number; z1: number }) {
+function DividerZ({ x, z0, z1, cut }: { x: number; z0: number; z1: number; cut: boolean }) {
   const wc = useLayout((s) => s.wallColor) ?? WALL_C;
-  return <Box p={[x, WALL_H / 2, (z0 + z1) / 2]} s={[WALL_T, WALL_H, z1 - z0]} c={wc} />;
+  const h = cut ? ISO_WALL_H : WALL_H;
+  return <Box p={[x, h / 2, (z0 + z1) / 2]} s={[WALL_T, h, z1 - z0]} c={wc} />;
 }
 
 // Shisha devor (X bo'ylab, eshik teshigi bilan)
@@ -145,7 +159,7 @@ function GlassPanel({ p, s, full = true }: { p: V3; s: V3; full?: boolean }) {
     </group>
   );
 }
-function GlassWallX({ room }: { room: RoomDef }) {
+function GlassWallX({ room, cut }: { room: RoomDef; cut: boolean }) {
   const { front: z } = roomZ(room);
   const { x0, x1, doorW: door } = room;
   const cx = room.doorX;
@@ -155,6 +169,17 @@ function GlassWallX({ room }: { room: RoomDef }) {
   const leaf = doorLeaf(room); // WallX bilan bir xil (yo'lakka ochiladi)
   const swing = leaf.swing;
   const W = leaf.w;
+  if (cut) {
+    const h = ISO_WALL_H;
+    return (
+      <group>
+        <GlassPanel p={[cx - (door / 2 + segL / 2), h / 2, z]} s={[segL, h, 0.08]} />
+        <GlassPanel p={[cx + (door / 2 + segR / 2), h / 2, z]} s={[segR, h, 0.08]} />
+        <Box p={[cx - door / 2, h / 2, z]} s={[0.1, h, 0.14]} c={FRAME} />
+        <Box p={[cx + door / 2, h / 2, z]} s={[0.1, h, 0.14]} c={FRAME} />
+      </group>
+    );
+  }
   return (
     <group>
       <GlassPanel p={[cx - (door / 2 + segL / 2), WALL_H / 2, z]} s={[segL, WALL_H, 0.08]} />
@@ -629,7 +654,7 @@ function StandBoard({ p, ry = 0 }: { p: V3; ry?: number }) {
     </group>
   );
 }
-function CoffeePoint({ p, ry = 0 }: { p: V3; ry?: number }) {
+function CoffeePoint({ p, ry = 0, shelf = true }: { p: V3; ry?: number; shelf?: boolean }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
       <Box p={[0, 0.45, 0]} s={[2.0, 0.9, 0.6]} c={CAB} rough={0.5} />
@@ -641,9 +666,9 @@ function CoffeePoint({ p, ry = 0 }: { p: V3; ry?: number }) {
       <Box p={[-0.55, 0.96, 0.08]} s={[0.2, 0.02, 0.14]} c="#4a4f57" rough={0.4} />
       {/* Krujkalar */}
       {[0.05, 0.22, 0.39].map((x) => <mesh key={x} position={[x, 0.99, 0.08]} castShadow geometry={cyl(0.045, 0.04, 0.1, 12)} material={stdMat("#f2efe9", { roughness: 0.5 })} />)}
-      {/* Devordagi tokcha */}
-      <Box p={[0, 1.75, -0.17]} s={[1.6, 0.04, 0.26]} c={OAK} rough={0.6} />
-      {[-0.5, -0.3, 0.45].map((x, i) => <mesh key={x} position={[x, 1.85, -0.17]} geometry={cyl(0.06, 0.06, 0.16, 12)} material={stdMat(["#c8a47a", "#e8e4dc", "#5a7a8c"][i], { roughness: 0.5 })} />)}
+      {/* Devordagi tokcha — ichki devorda; iso kesimda (devor 1.2 m) havoda qolardi */}
+      {shelf && <Box p={[0, 1.75, -0.17]} s={[1.6, 0.04, 0.26]} c={OAK} rough={0.6} />}
+      {shelf && [-0.5, -0.3, 0.45].map((x, i) => <mesh key={x} position={[x, 1.85, -0.17]} geometry={cyl(0.06, 0.06, 0.16, 12)} material={stdMat(["#c8a47a", "#e8e4dc", "#5a7a8c"][i], { roughness: 0.5 })} />)}
     </group>
   );
 }
@@ -965,14 +990,15 @@ function RoomSigns() {
 }
 
 /** Ofis rejasidagi buyum → komponent. Yangi tur qo'shilsa shu yerga ham. */
-function FurniturePiece({ it }: { it: FurnitureItem }) {
+function FurniturePiece({ it, cut }: { it: FurnitureItem; cut: boolean }) {
+  if (cut && isoCutHides(it)) return null;
   const p: V3 = [it.x, 0, it.z];
   switch (it.type) {
     case "reception": return <Reception p={p} ry={it.ry} />;
     case "plant": return <Plant p={p} scale={it.scale} />;
     case "collabTable": return <CollabTable p={p} ry={it.ry} />;
     case "standBoard": return <StandBoard p={p} ry={it.ry} />;
-    case "coffeePoint": return <CoffeePoint p={p} ry={it.ry} />;
+    case "coffeePoint": return <CoffeePoint p={p} ry={it.ry} shelf={!cut} />;
     case "printer": return <PrinterCorner p={p} ry={it.ry} />;
     case "lockers": return <Lockers p={p} ry={it.ry} />;
     case "phoneBooth": return <PhoneBooth p={p} ry={it.ry} />;
@@ -998,7 +1024,8 @@ function FurniturePiece({ it }: { it: FurnitureItem }) {
 }
 
 /** Xona dekori (ROOM_DECOR) → komponent. */
-function DecorPiece({ it }: { it: DecorItem }) {
+function DecorPiece({ it, cut }: { it: DecorItem; cut: boolean }) {
+  if (cut && isoCutHides(it)) return null;
   const p: V3 = [it.x, 0, it.z];
   switch (it.type) {
     case "serverRack": return <ServerRack p={p} ry={it.ry} />;
@@ -1149,13 +1176,15 @@ function RoomFloor({ k }: { k: string }) {
 export default function OfficeDecor() {
   // Devor rangi (mavzu) o'zgarsa — statik birlashma yangi rang bilan qayta quriladi.
   const wallColor = useLayout((st) => st.wallColor);
+  // S9-2: iso'da ichki devorlar kesiladi (rejim almashganda birlashma qayta quriladi)
+  const cut = useOffice((st) => st.cameraMode !== "fpv");
   return (
-    <StaticBatch deps={[wallColor]}>
+    <StaticBatch deps={[wallColor, cut]}>
       {/* Xonalarning old devorlari eshik bilan — ofis rejasidan (ROOMS) */}
-      {ROOMS.map((r) => (r.glass ? <GlassWallX key={r.key} room={r} /> : <WallX key={r.key} room={r} />))}
+      {ROOMS.map((r) => (r.glass ? <GlassWallX key={r.key} room={r} cut={cut} /> : <WallX key={r.key} room={r} cut={cut} />))}
       {/* ══════ YUQORI QATOR (z[-16,-9.5]) ══════ */}
       {/* Dividerlar */}
-      {[-9, -1, 8, 15].map((x) => <DividerZ key={x} x={x} z0={-16} z1={-9.5} />)}
+      {[-9, -1, 8, 15].map((x) => <DividerZ key={x} x={x} z0={-16} z1={-9.5} cut={cut} />)}
 
       {/* SERVER XONASI [-23,-9] */}
       <RoomFloor k="server" />
@@ -1165,7 +1194,8 @@ export default function OfficeDecor() {
 
       {/* MAJLIS [-1,8] */}
       <RoomFloor k="meeting" />
-      <AcousticPanels x={-1} zc={-12.75} felt="#2f3a44" wood="#a0784e" />
+      {/* Akustik panellar bo'luvchi devorda (0.35–2.15 m) — iso kesimda yo'q */}
+      {!cut && <AcousticPanels x={-1} zc={-12.75} felt="#2f3a44" wood="#a0784e" />}
 
       {/* XOJATXONA [8,15] */}
       <RoomFloor k="bathroom" />
@@ -1174,14 +1204,14 @@ export default function OfficeDecor() {
       <RoomFloor k="glassA" />
 
       {/* ══════ PAST QATOR (z[9.5,16]) ══════ */}
-      {[-11, -3, 7, 15].map((x) => <DividerZ key={`b${x}`} x={x} z0={9.5} z1={16} />)}
+      {[-11, -3, 7, 15].map((x) => <DividerZ key={`b${x}`} x={x} z0={9.5} z1={16} cut={cut} />)}
 
       {/* KUTUBXONA [-23,-11] */}
       <RoomFloor k="library" />
 
       {/* FOKUS [-11,-3] */}
       <RoomFloor k="focus" />
-      <AcousticPanels x={-11} zc={12.75} felt="#3a463c" wood="#b08a5e" />
+      {!cut && <AcousticPanels x={-11} zc={12.75} felt="#3a463c" wood="#b08a5e" />}
 
       {/* DAM OLISH [-3,7] */}
       <RoomFloor k="lounge" />
@@ -1195,13 +1225,13 @@ export default function OfficeDecor() {
 
       {/* ══════ MARKAZ — ochiq ish maydoni ══════ */}
       {/* Ochiq maydon mebeli — ofis rejasidan (OPEN_FURNITURE; to'siqlar ham shundan) */}
-      {OPEN_FURNITURE.map((it, i) => <FurniturePiece key={`of${i}`} it={it} />)}
+      {OPEN_FURNITURE.map((it, i) => <FurniturePiece key={`of${i}`} it={it} cut={cut} />)}
       {/* Xona belgilari — eshik yonida, joriy tilda */}
       <RoomSigns />
       {/* Xona jihozlari — ofis rejasidan (ROOM_FURNITURE) */}
-      {ROOM_FURNITURE.map((it, i) => <FurniturePiece key={`rf${i}`} it={it} />)}
+      {ROOM_FURNITURE.map((it, i) => <FurniturePiece key={`rf${i}`} it={it} cut={cut} />)}
       {/* Xona dekori va devordagi rasmlar/soat — ofis rejasidan (ROOM_DECOR) */}
-      {ROOM_DECOR.map((it, i) => <DecorPiece key={`rd${i}`} it={it} />)}
+      {ROOM_DECOR.map((it, i) => <DecorPiece key={`rd${i}`} it={it} cut={cut} />)}
       {/* Agent stollari 4 ta klasterda (officeLayout CLUSTERS → SEATS) —
           Workstation chizadi. Shift panellari markaziy zona va yon tomonlarda
           (klasterlar ustida osma chiziqli lampalar bor). */}

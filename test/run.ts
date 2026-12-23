@@ -36,7 +36,7 @@ import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
-import { BACK_DEPTH, BUILDING, doorLeaf, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
+import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
 import { translate } from "../webview-ui/src/i18n.js";
 import { baseboardBoxes, SIGN, signPlacements, thresholdBoxes } from "../webview-ui/src/scene/architecture.js";
 import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layoutMigrate.js";
@@ -2094,6 +2094,24 @@ test("joylashuv shartnomalari: devorga taqalgan, to'g'ri tomonga qaragan, eshik 
   const got = [...out].sort(), want = [...PLACEMENT_KNOWN].sort();
   const extra = got.filter((x) => !want.includes(x)), fixed = want.filter((x) => !got.includes(x));
   assert.deepEqual(got, want, `yangi buzilish: [${extra.join(", ")}] · tuzatilgan (KNOWN'dan o'chiring): [${fixed.join(", ")}]`);
+});
+
+test("iso kesim (S9-2): ichki devorga osilgan buyumlar iso'da yashirin, tashqi devordagilar joyida", () => {
+  assert.ok(ISO_WALL_H > 0.9 && ISO_WALL_H < 1.6, "kesim balandligi stol/divandan baland, odam bo'yidan past");
+  const items = [...OPEN_FURNITURE, ...ROOM_FURNITURE, ...ROOM_DECOR];
+  const id = (it: { type: string; x: number; z: number }) => `${it.type}@${it.x},${it.z}`;
+  // Hozirgi rejada ichki devorga osilganlar — server xonasi old devoridagi rasm,
+  // dam olish xonasidagi TV va resepshn ortidagi logotip paneli.
+  assert.deepEqual(items.filter(isoCutHides).map(id).sort(), ["logoWall@-1,9.36", "painting@-12,-9.36", "wallTV@-2.84,13"]);
+  // Qolgan devor buyumlari tashqi devorda (u kesilmaydi): orqasi tashqi devor yuzida
+  const W2 = BUILDING.W / 2 - PERIM_VIS_HALF, D2 = BUILDING.D / 2 - PERIM_VIS_HALF;
+  for (const it of items) {
+    if (!it.against || isoCutHides(it) || !(it.type in WALL_ITEM_HALF_W)) continue;
+    const back = BACK_DEPTH[it.type as keyof typeof BACK_DEPTH]!;
+    const ry = it.ry ?? 0;
+    const bx = it.x - back * Math.sin(ry), bz = it.z - back * Math.cos(ry);
+    assert.ok(Math.abs(Math.abs(bx) - W2) < 0.07 || Math.abs(Math.abs(bz) - D2) < 0.07, `${id(it)}: tashqi devorda`);
+  }
 });
 
 test("yorliqlar: uzoqda yashirin; tanlangan / e'tibor talab qilgan doim ko'rinadi; FPV masofa bo'yicha", () => {
