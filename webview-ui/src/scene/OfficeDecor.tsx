@@ -10,7 +10,7 @@ import { type AgentView, useOffice } from "../store";
 import { useDaylight } from "./daylight";
 import { ContactShade, type ShadeSet } from "./contactShade";
 import { type Key, translate, useLang } from "../i18n";
-import { baseboardBoxes, SIGN, signPlacements, thresholdBoxes } from "./architecture";
+import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "./architecture";
 import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, ISO_WALL_H, isoCutHides, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, type RoomDef, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
 import { LightPools, type Pool } from "./lightPools";
 import { StaticBatch } from "./StaticBatch";
@@ -906,11 +906,14 @@ function LogoWall({ p, ry = 0 }: { p: V3; ry?: number }) {
 // kronshteyn — statik qutilar (birlashmaga tushadi). Matn yorug'likdan
 // mustaqil (MeshBasic) — kechasi ham o'qiladi, kunduzi ham bir xil.
 const SIGNS = signPlacements();
+const ISO_SIGNS = isoSignPlacements(); // atlas qatori SIGNS bilan bir tartibda (ROOMS)
 const SIGN_TEXT_W = 0.96;
 const SIGN_TEXT_H = 0.24;
 const ATLAS_W = 512;
 const ATLAS_ROW = 128; // 4:1 — matn maydoni nisbati bilan bir xil (cho'zilmaydi)
-function RoomSigns() {
+// `cut` (iso): belgi devor ustidagi taxtacha (isoSignPlacements) — devor 1.2 m
+// bo'lganda 2.32 m dagi osma belgi havoda qolardi. FPV'da yo'lakka chiqib turgan belgi.
+function RoomSigns({ cut }: { cut: boolean }) {
   const lang = useLang((s) => s.lang);
   const tex = useMemo(() => {
     const cv = document.createElement("canvas");
@@ -947,7 +950,24 @@ function RoomSigns() {
   const geo = useMemo(() => {
     const pos: number[] = [], uv: number[] = [], idx: number[] = [];
     let n = 0;
-    SIGNS.forEach((sg, i) => {
+    const quad = (p: number[], v0: number, v1: number) => {
+      pos.push(...p);
+      uv.push(0, v0, 1, v0, 1, v1, 0, v1);
+      const b = n * 4;
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      n++;
+    };
+    if (cut) {
+      ISO_SIGNS.forEach((sg, i) => {
+        const v0 = 1 - (i + 1) / SIGNS.length, v1 = 1 - i / SIGNS.length;
+        const y0 = ISO_WALL_H + (SIGN.h - SIGN_TEXT_H) / 2, y1 = y0 + SIGN_TEXT_H;
+        const xL = sg.xc - SIGN_TEXT_W / 2, xR = sg.xc + SIGN_TEXT_W / 2;
+        // +z yuzi chapdan o'ngga −x→+x o'qiladi, −z yuzi +x→−x
+        quad([xL, y0, sg.z + 0.022, xR, y0, sg.z + 0.022, xR, y1, sg.z + 0.022, xL, y1, sg.z + 0.022], v0, v1);
+        quad([xR, y0, sg.z - 0.022, xL, y0, sg.z - 0.022, xL, y1, sg.z - 0.022, xR, y1, sg.z - 0.022], v0, v1);
+      });
+    }
+    if (!cut) SIGNS.forEach((sg, i) => {
       const zc = sg.zWall + sg.dir * (SIGN.depth / 2 + 0.03);
       const v0 = 1 - (i + 1) / SIGNS.length, v1 = 1 - i / SIGNS.length;
       const y0 = SIGN.y - SIGN_TEXT_H / 2, y1 = SIGN.y + SIGN_TEXT_H / 2;
@@ -968,10 +988,20 @@ function RoomSigns() {
     g.setIndex(idx);
     g.computeBoundingSphere();
     return g;
-  }, []);
+  }, [cut]);
   useEffect(() => () => geo.dispose(), [geo]);
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), [tex]);
   useEffect(() => () => mat.dispose(), [mat]);
+  if (cut) {
+    return (
+      <group>
+        {ISO_SIGNS.map((sg) => (
+          <Box key={sg.key} p={[sg.xc, ISO_WALL_H + SIGN.h / 2, sg.z]} s={[SIGN.depth, SIGN.h, 0.04]} c="#2a2e35" rough={0.5} />
+        ))}
+        <mesh geometry={geo} material={mat} raycast={() => {}} userData={{ noBatch: true }} />
+      </group>
+    );
+  }
   return (
     <group>
       {SIGNS.map((sg) => {
@@ -1227,7 +1257,7 @@ export default function OfficeDecor() {
       {/* Ochiq maydon mebeli — ofis rejasidan (OPEN_FURNITURE; to'siqlar ham shundan) */}
       {OPEN_FURNITURE.map((it, i) => <FurniturePiece key={`of${i}`} it={it} cut={cut} />)}
       {/* Xona belgilari — eshik yonida, joriy tilda */}
-      <RoomSigns />
+      <RoomSigns cut={cut} />
       {/* Xona jihozlari — ofis rejasidan (ROOM_FURNITURE) */}
       {ROOM_FURNITURE.map((it, i) => <FurniturePiece key={`rf${i}`} it={it} cut={cut} />)}
       {/* Xona dekori va devordagi rasmlar/soat — ofis rejasidan (ROOM_DECOR) */}

@@ -38,7 +38,7 @@ import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
 import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
 import { translate } from "../webview-ui/src/i18n.js";
-import { baseboardBoxes, SIGN, signPlacements, thresholdBoxes } from "../webview-ui/src/scene/architecture.js";
+import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "../webview-ui/src/scene/architecture.js";
 import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layoutMigrate.js";
 import { declutterLabels, LABEL_DIST, LABEL_ZOOM, labelVisible, needsAttention } from "../webview-ui/src/scene/labelVisibility.js";
 import { bindPosition, BONES, buildBones, buildHumanGeometry, humanGeometry } from "../webview-ui/src/scene/humanRig.js";
@@ -2094,6 +2094,19 @@ test("joylashuv shartnomalari: devorga taqalgan, to'g'ri tomonga qaragan, eshik 
   const got = [...out].sort(), want = [...PLACEMENT_KNOWN].sort();
   const extra = got.filter((x) => !want.includes(x)), fixed = want.filter((x) => !got.includes(x));
   assert.deepEqual(got, want, `yangi buzilish: [${extra.join(", ")}] · tuzatilgan (KNOWN'dan o'chiring): [${fixed.join(", ")}]`);
+});
+
+test("iso kesim (S9-2): xona belgisi devor ustida — eshik teshigi ustida emas, o'z devor bo'lagi ichida", () => {
+  const signs = isoSignPlacements();
+  assert.equal(signs.length, LAYOUT_ROOMS.length);
+  for (const sg of signs) {
+    const r = LAYOUT_ROOMS.find((x) => x.key === sg.key)!;
+    const a = sg.xc - SIGN.depth / 2, b = sg.xc + SIGN.depth / 2;
+    const dl = r.doorX - r.doorW / 2, dr = r.doorX + r.doorW / 2;
+    assert.ok(b <= dl || a >= dr, `${sg.key}: eshik teshigi ustida emas`);
+    assert.ok(a >= r.x0 + WALL_VIS_HALF && b <= r.x1 - WALL_VIS_HALF, `${sg.key}: xona devori ichida (bo'luvchi devorga chiqmaydi)`);
+    assert.equal(sg.z, (r.side === "top" ? -1 : 1) * ROOM_LINE, `${sg.key}: devor o'qida`);
+  }
 });
 
 test("iso kesim (S9-2): ichki devorga osilgan buyumlar iso'da yashirin, tashqi devordagilar joyida", () => {

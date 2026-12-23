@@ -50,6 +50,23 @@ export interface SignSpec {
 }
 // 1.0 × 0.32 m — kichikroq (0.6 × 0.24) belgi iso masofasida ingichka chiziq bo'lib qolardi.
 export const SIGN = { y: 2.32, depth: 1.0, h: 0.32 } as const;
+/** S9-2: iso kesimda belgi — devor ustida turgan taxtacha (devorga parallel,
+ *  SIGN.depth × SIGN.h). Eshikning o'ng tomonida; sig'masa chap tomonida. */
+export interface IsoSignSpec {
+  key: string;
+  /** Taxtacha markazi (x). */
+  xc: number;
+  /** Devor o'qi (z). */
+  z: number;
+}
+export function isoSignPlacements(): IsoSignSpec[] {
+  return ROOMS.map((r) => {
+    const half = SIGN.depth / 2;
+    const right = r.doorX + r.doorW / 2 + 0.1 + half;
+    const xc = right + half <= r.x1 - WALL_VIS_HALF - 0.02 ? right : r.doorX - r.doorW / 2 - 0.1 - half;
+    return { key: r.key, xc, z: roomZ(r).front };
+  });
+}
 export function signPlacements(): SignSpec[] {
   return ROOMS.map((r) => {
     const { front } = roomZ(r);
