@@ -72,7 +72,8 @@ export const ROOMS: RoomDef[] = [
   // Pastki qator (z ∈ [9.5, 16])
   { key: "library", side: "bottom", x0: -23, x1: -11, doorX: -17, doorW: 2.4, floor: "library", surface: "wood", glass: false },
   { key: "focus", side: "bottom", x0: -11, x1: -3, doorX: -7, doorW: 2, floor: "focus", surface: "carpet", glass: false },
-  { key: "lounge", side: "bottom", x0: -3, x1: 7, doorX: 2, doorW: 2, floor: "lounge", surface: "wood", glass: false },
+  // Eshik o'ngroqda: ochiq tavaqa resepshn ortidagi logotip panelini to'smaydi
+  { key: "lounge", side: "bottom", x0: -3, x1: 7, doorX: 5, doorW: 2, floor: "lounge", surface: "wood", glass: false },
   { key: "glassB", side: "bottom", x0: 7, x1: 15, doorX: 11, doorW: 2, floor: "glass", surface: "carpet", glass: true },
   { key: "glassC", side: "bottom", x0: 15, x1: 23, doorX: 19, doorW: 2, floor: "glass", surface: "carpet", glass: true },
 ];
@@ -193,13 +194,14 @@ export const FOOTPRINT: Record<FurnitureType, { hx: number; hz: number } | null>
 };
 
 export const OPEN_FURNITURE: FurnitureItem[] = [
-  { type: "reception", x: 0, z: 7.5, faces: [0, 0] },
+  { type: "reception", x: 0, z: 7.5, ry: Math.PI, faces: [0, 0] }, // logotipli old tomoni ofisga, xodim logotip devori tomonida
   { type: "plant", x: -16, z: 6, scale: 1.1 },
   { type: "plant", x: 16, z: 6, scale: 1.1 },
   { type: "plant", x: -16, z: -6, scale: 1.1 },
   { type: "plant", x: 16, z: -6, scale: 1.1 },
-  { type: "plant", x: -1.5, z: 5, scale: 0.9 },
-  { type: "plant", x: 1.5, z: 5, scale: 0.9 },
+  // Resepshn uchlari ro'parasida — FPV boshlang'ich joyi (0, 5.5) ular orasida qisilmasin
+  { type: "plant", x: -2.2, z: 5, scale: 0.9 },
+  { type: "plant", x: 2.2, z: 5, scale: 0.9 },
   // ── S8-5: ochiq maydon jihozlari ──
   // (Markaz x ±5.4, z −4.5..−8.4 — S8-6 gacha overflow qatorlari uchun bo'sh.)
   // Hamkorlik zonasi — markazda
@@ -207,7 +209,9 @@ export const OPEN_FURNITURE: FurnitureItem[] = [
   { type: "standBoard", x: 3.4, z: 1.5, ry: -Math.PI / 2 },
   // Kofe nuqtasi va printer burchagi — yuqori xonalar devori yonida (eshiklardan chetda)
   { type: "coffeePoint", x: 6.5, z: -9.05, against: true },
-  { type: "printer", x: -7.5, z: -9.05, against: true },
+  // Printer oshxona devorining chap chetida — ochiq tavaqa (x −6..−7.8) yetmaydi.
+  // Eshikning o'ng tomoni markaziy yo'lakni to'sardi (nav).
+  { type: "printer", x: -8.8, z: -9.05, against: true },
   // Lokerlar va telefon kabinalari — chap devor (iso kameraga qaragan uzoq devor;
   // o'ng devor yaqin tomonda — u yerda faqat orqasi ko'rinardi). Lokerlar devor
   // soati (z −6, 2.35 m) ostida, rasmlar (z 0 va 6) bilan to'qnashmaydi.
@@ -251,7 +255,7 @@ export const ROOM_FURNITURE: FurnitureItem[] = [
   { type: "cableTray", x: -16, z: -15.4, room: "server" },
   { type: "cableTray", x: -16, z: -11, room: "server" },
   { type: "ups", x: -9.6, z: -15.45, room: "server", faces: [-9.6, -13.2] },
-  { type: "ups", x: -9.6, z: -11.0, room: "server", faces: [-9.6, -13.2] },
+  { type: "ups", x: -9.6, z: -11.0, ry: Math.PI, room: "server", faces: [-9.6, -13.2] },
   // Kutubxona [-23,-11]: yaqin (perimetr) devordagi javonlar qatori iso kameraga
   // faqat oq orqasini ko'rsatib xonani to'sardi — chap devorga ko'chdi (old tomoni
   // +x, kameraga); bo'shagan yaqin devor yonida past o'qish burchagi.
@@ -319,20 +323,21 @@ export const ROOM_DECOR: DecorItem[] = [
   // Shisha xona A [15,23]
   { type: "meetingTable", x: 19, z: -12.8, r: 0.9, room: "glassA" },
   // Kutubxona [-23,-11]
-  { type: "bookshelf", x: -21.5, z: 11, room: "library", against: true },
-  { type: "bookshelf", x: -18.5, z: 11, room: "library", against: true },
-  { type: "bookshelf", x: -15.5, z: 11, room: "library", against: true },
+  // Old devor bo'ylab, eshikdan chapda (eshik −18.2..−15.8 ochiq qoladi)
+  { type: "bookshelf", x: -22.2, z: 9.795, room: "library", against: true },
+  { type: "bookshelf", x: -20.95, z: 9.795, room: "library", against: true },
+  { type: "bookshelf", x: -19.7, z: 9.795, room: "library", against: true },
   { type: "readingTable", x: -13.5, z: 13, room: "library" },
   // Fokus [-11,-3]
-  { type: "emptyDesk", x: -7, z: 14.5, ry: Math.PI, room: "focus", against: true },
+  { type: "emptyDesk", x: -7, z: 15.475, ry: Math.PI, room: "focus", against: true },
   { type: "plant", x: -4, z: 15, scale: 1.0, room: "focus" },
   // Dam olish [-3,7]
-  { type: "sofa", x: 2, z: 15, color: "#4a5568", room: "lounge", faces: [2, 13] },
+  { type: "sofa", x: 2, z: 15, ry: Math.PI, color: "#4a5568", room: "lounge", faces: [2, 13] },
   { type: "sofa", x: 5.5, z: 13, ry: -Math.PI / 2, color: "#556070", room: "lounge", faces: [-2.84, 13] },
   { type: "coffeeTable", x: 2, z: 13, room: "lounge" },
   // Shisha xona B [7,15] — ofis
-  { type: "emptyDesk", x: 9.5, z: 14.5, ry: Math.PI, room: "glassB", against: true },
-  { type: "emptyDesk", x: 12.5, z: 14.5, ry: Math.PI, room: "glassB", against: true },
+  { type: "emptyDesk", x: 9.5, z: 15.475, ry: Math.PI, room: "glassB", against: true },
+  { type: "emptyDesk", x: 12.5, z: 15.475, ry: Math.PI, room: "glassB", against: true },
   // Shisha xona C [15,23] — majlis
   { type: "meetingTable", x: 19, z: 13, r: 0.9, room: "glassC" },
   // Devordagi rasmlar va soat (ochiq ofisga qaragan)
@@ -351,7 +356,7 @@ export const BACK_DEPTH: Partial<Record<FurnitureType | DecorType, number>> = {
   coolingUnit: 0.25,
   kitchen: 0.375, // granit usti 0.75
   whiteboard: 0.035,
-  stall: 0.36, // unitaz bachogi orqasi (kabina panellari emas)
+  stall: 0.85, // unitaz bachogi orqasi = kabina orqasi (orqa devor — bino devori)
   sink: 0.175, // oyna orqasi
   bookshelf: 0.175,
   emptyDesk: 0.375, // stol usti 0.75 (monitor tomoni)
@@ -409,19 +414,19 @@ export function furnitureRects(): Rect[] {
   r(13.2, 15, -16, -14.6);
   // glassA stol
   r(18, 20, -13.8, -11.8);
-  // Kutubxona (javonlar qatori + stol). Yaqin devordagi qator S8-5 da chap
-  // devorga ko'chdi — u endi ROOM_FURNITURE'da (bookshelf).
-  r(-22.6, -14.4, 10.4, 11.6);
+  // Kutubxona (old devordagi javonlar + stol). Chap devordagi qator
+  // ROOM_FURNITURE'da (bookshelf).
+  r(-22.8, -19.1, 9.6, 10.0);
   r(-14.8, -12.2, 12, 14);
   // Fokus stoli
-  r(-7.8, -6.2, 14, 15.2);
+  r(-7.8, -6.2, 14.5, 15.85);
   // Dam olish (divanlar + stol)
   r(0.5, 3.5, 14.2, 15.8);
   r(4.6, 6.4, 12, 14);
   r(1.4, 2.6, 12.4, 13.6);
   // glassB stollari
-  r(8.7, 10.3, 13.8, 15.2);
-  r(11.7, 13.3, 13.8, 15.2);
+  r(8.7, 10.3, 14.5, 15.85);
+  r(11.7, 13.3, 14.5, 15.85);
   // glassC stol
   r(18, 20, 12, 14);
   // Ochiq maydon va xona jihozlari — ma'lumotdan (oyoq izi FOOTPRINT).

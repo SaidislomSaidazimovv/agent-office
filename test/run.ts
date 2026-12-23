@@ -1749,8 +1749,9 @@ test("ofis rejasi: xonalar qatorni bo'shliqsiz to'ldiradi, eshiklar xona ichida,
   const old: [number, number, number, number][] = [[-23, 23, -16.2, -15.8], [-23, 23, 15.8, 16.2], [-23.2, -22.8, -16, 16], [22.8, 23.2, -16, 16]];
   for (const [x0, x1, cx, d] of [[-23, -9, -16, 2.6], [-9, -1, -5, 2], [-1, 8, 3.5, 2], [8, 15, 11.5, 2], [15, 23, 19, 2]]) old.push([x0, cx - d / 2, -9.5 - T, -9.5 + T], [cx + d / 2, x1, -9.5 - T, -9.5 + T]);
   for (const x of [-9, -1, 8, 15]) old.push([x - T, x + T, -16, -9.5]);
-  for (const [x0, x1, cx, d] of [[-23, -11, -17, 2.4], [-11, -3, -7, 2], [-3, 7, 2, 2], [7, 15, 11, 2], [15, 23, 19, 2]]) old.push([x0, cx - d / 2, 9.5 - T, 9.5 + T], [cx + d / 2, x1, 9.5 - T, 9.5 + T]);
+  for (const [x0, x1, cx, d] of [[-23, -11, -17, 2.4], [-11, -3, -7, 2], [-3, 7, 5, 2], [7, 15, 11, 2], [15, 23, 19, 2]]) old.push([x0, cx - d / 2, 9.5 - T, 9.5 + T], [cx + d / 2, x1, 9.5 - T, 9.5 + T]);
   for (const x of [-11, -3, 7, 15]) old.push([x - T, x + T, 9.5, 16]);
+  // S9-1: dam olish xonasi eshigi x=2 dan 5 ga (tavaqa logotip panelini to'smasin)
   const key = (a: number[]) => a.map((v) => v.toFixed(4)).join(",");
   const now = wallRects().map((r) => key([r.x0, r.x1, r.z0, r.z1])).sort();
   assert.deepEqual(now, old.map(key).sort());
@@ -2024,25 +2025,10 @@ test("xona belgilari: har xonada bitta, eshik teshigi ustida emas, yo'lak tomond
 // devorga botishi ≤ 6 sm) va old tomoni devordan qaraydi; `faces` — old tomoni
 // (lokal +z) berilgan nuqtaga ±45° ichida qaraydi. Eshik tavaqasi mebelga
 // urilmaydi va devordagi buyumni to'smaydi; FPV boshlang'ich joyidan har tomonga
-// kamida 1 m yurish mumkin. Hozirgi buzilishlar (audit 2026-12-22) KNOWN'da —
-// S9-1 tuzatgan sari ro'yxatdan o'chiriladi. Ro'yxat haqiqat bilan AYNAN teng
-// bo'lishi shart: yangi buzilish ham, tuzatilib eskirgan yozuv ham testni yiqitadi.
-const PLACEMENT_KNOWN = [
-  "against:stall@9.8,-15", // unitaz kabina orqa devoridan 0.5 m oldinda
-  "against:stall@11.8,-15",
-  "against:bookshelf@-21.5,11", // kutubxona: old devordan 1.2 m, orqasi eshikka
-  "against:bookshelf@-18.5,11",
-  "against:bookshelf@-15.5,11",
-  "against:emptyDesk@-7,14.5", // fokus/shisha ofis stollari devordan ~1 m
-  "against:emptyDesk@9.5,14.5",
-  "against:emptyDesk@12.5,14.5",
-  "faces:reception@0,7.5", // logotipli old tomoni logotip devoriga qaragan
-  "faces:ups@-9.6,-11", // o'z qatoridagi javonlarga teskari
-  "faces:sofa@2,15", // devorga qaragan, orqasi kofe stoliga
-  "door:kitchen>printer@-7.5,-9.05", // tavaqa printer ichidan o'tadi
-  "cover:lounge>logoWall@-1,9.36", // tavaqa logotip panelini to'sadi
-  "fpv:start", // ikki o'simlik va resepshn orasida qisilgan
-];
+// kamida 1 m yurish mumkin. Audit (2026-12-22) topgan 14 buzilishning hammasi
+// S9-1 da tuzatildi — ro'yxat bo'sh. Ro'yxat haqiqat bilan AYNAN teng bo'lishi
+// shart: yangi buzilish ham, tuzatilib eskirgan yozuv ham testni yiqitadi.
+const PLACEMENT_KNOWN: string[] = [];
 test("joylashuv shartnomalari: devorga taqalgan, to'g'ri tomonga qaragan, eshik urilmaydi, FPV start erkin — buzilishlar faqat ma'lum ro'yxatda", () => {
   const TOUCH_GAP = 0.06, EMBED = 0.06;
   type Placed = { type: string; x: number; z: number; ry?: number; against?: boolean; faces?: [number, number] };
