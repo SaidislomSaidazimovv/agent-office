@@ -5,7 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **See into every room from above.** In the overview the room walls are cut
+  to 1.2 m, so desks, sofas, shelves and the people in them are no longer
+  hidden behind full-height walls. Doorways are open and each room's name
+  plate stands on top of its wall. First person keeps full walls and doors.
+
 ### Fixed
+
+- **Pictures and screens no longer float on see-through walls.** When the
+  outer wall nearest the camera turns see-through, the paintings, clock,
+  whiteboard, kitchen sign, mirrors and screens hanging on it now disappear
+  with it.
 
 - **Furniture that stood backwards now faces the right way.** The reception
   desk shows its front to the office, the lounge sofa faces its coffee table,

@@ -383,6 +383,54 @@ export const WALL_ITEM_HALF_W: Partial<Record<FurnitureType | DecorType, number>
   handDryer: 0.14,
 };
 
+/** S9-2: iso ko'rinishda ichki devorlar (xona old devorlari, bo'luvchilar, shisha
+ *  devorlar) shu balandlikkacha kesiladi — xonalar ichi ko'rinsin. FPV'da to'liq. */
+export const ISO_WALL_H = 1.2;
+
+/** Tashqi devor tomoni. */
+export type PerimSide = "back" | "front" | "left" | "right";
+/** Devorga osilgan qismi bor turlar (S9-2): tashqi devor iso'da shaffof bo'lganda
+ *  (kamera tomonida) shu qism ham yo'qoladi — aks holda havoda osilib qolardi.
+ *  Rasm, soat, doska — butunlay devorda; oshxona (neon), credenza (ekran),
+ *  lavabo (oyna), qo'l quritgich (axlat qutisisiz) — qisman. */
+export const WALL_HUNG: ReadonlySet<string> = new Set(["painting", "wallClock", "whiteboard", "kitchen", "credenza", "sink", "handDryer"]);
+/** Buyum orqasi tegib turgan tashqi devor (BACK_DEPTH bo'yicha); yo'q bo'lsa null. */
+export function perimeterSide(it: { type: string; x: number; z: number; ry?: number }): PerimSide | null {
+  const back = BACK_DEPTH[it.type as keyof typeof BACK_DEPTH];
+  if (back === undefined) return null;
+  const ry = it.ry ?? 0;
+  const bx = it.x - back * Math.sin(ry), bz = it.z - back * Math.cos(ry);
+  const W2 = BUILDING.W / 2 - PERIM_VIS_HALF, D2 = BUILDING.D / 2 - PERIM_VIS_HALF, E = 0.07;
+  if (Math.abs(bz + D2) < E) return "back";
+  if (Math.abs(bz - D2) < E) return "front";
+  if (Math.abs(bx + W2) < E) return "left";
+  if (Math.abs(bx - W2) < E) return "right";
+  return null;
+}
+/** Kamera (cx, cz) tashqi devorning TASHQARISIDA bo'lsa musbat — iso'da devor shu
+ *  holda shaffoflashadi (Room.tsx) va unga osilgan buyumlar yashiriladi. */
+export function perimeterOpenCoord(side: PerimSide, cx: number, cz: number): number {
+  switch (side) {
+    case "back": return -(cz + BUILDING.D / 2);
+    case "front": return cz - BUILDING.D / 2;
+    case "left": return -(cx + BUILDING.W / 2);
+    case "right": return cx - BUILDING.W / 2;
+  }
+}
+/** Ichki devorga osilgan devor buyumi (WALL_ITEM_HALF_W turi, orqasi ichki devor
+ *  yuzida). Iso kesimda devor ostida qoladi va havoda osilib ko'rinardi — iso'da
+ *  yashiriladi, FPV'da joyida. */
+export function isoCutHides(it: { type: string; x: number; z: number; ry?: number }): boolean {
+  const back = BACK_DEPTH[it.type as keyof typeof BACK_DEPTH];
+  if (back === undefined || WALL_ITEM_HALF_W[it.type as keyof typeof WALL_ITEM_HALF_W] === undefined) return false;
+  const ry = it.ry ?? 0;
+  const bx = it.x - back * Math.sin(ry), bz = it.z - back * Math.cos(ry);
+  const E = 0.06;
+  // wallRects: birinchi 4 tasi — tashqi devorlar (ular kesilmaydi)
+  return wallRects(WALL_VIS_HALF, PERIM_VIS_HALF).slice(4)
+    .some((w) => bx > w.x0 - E && bx < w.x1 + E && bz > w.z0 - E && bz < w.z1 + E);
+}
+
 /** Buyum oyoq izi (aylanishni hisobga olgan AABB); to'siq bo'lmasa null. */
 export function itemRect(it: FurnitureItem): Rect | null {
   const fp = FOOTPRINT[it.type];
