@@ -268,9 +268,15 @@ export function Sofa({ p, ry = 0, c = "#3d4756" }: { p: V3; ry?: number; c?: str
     <group position={p} rotation={[0, ry, 0]}>
       {/* pastki blok + yumshoq yostiqlar */}
       <Box p={[0, 0.22, 0]} s={[2.2, 0.24, 0.9]} r={0.03} c={c} rough={0.85} />
-      <Box p={[-0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.05} c={c} rough={0.7} />
-      <Box p={[0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.05} c={c} rough={0.7} />
-      <Box p={[0, 0.6, -0.38]} s={[2.2, 0.5, 0.18]} r={0.05} c={c} rough={0.7} />
+      <Box p={[-0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.06} c={c} rough={0.7} />
+      <Box p={[0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.06} c={c} rough={0.7} />
+      {/* suyanchiq: past ramka + ikki yostiq, orqaga qiya (S9-4) */}
+      <Box p={[0, 0.5, -0.37]} s={[2.2, 0.32, 0.16]} r={0.04} c={c} rough={0.85} />
+      {[-0.53, 0.53].map((x) => (
+        <group key={x} position={[x, 0.46, -0.31]} rotation={[-0.18, 0, 0]}>
+          <Box p={[0, 0.2, 0]} s={[0.98, 0.4, 0.16]} r={0.06} c={c} rough={0.7} />
+        </group>
+      ))}
       <Box p={[-1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} r={0.05} c={c} rough={0.7} />
       <Box p={[1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} r={0.05} c={c} rough={0.7} />
       {/* nozik chrome oyoqlar */}
@@ -310,8 +316,11 @@ export function MeetingTable({ p, r = 1.1 }: { p: V3; r?: number }) {
 function ModChair({ c = "#2c313a" }: { c?: string }) {
   return (
     <group>
-      <Box p={[0, 0.44, 0]} s={[0.44, 0.07, 0.44]} c={c} rough={0.6} />
-      <Box p={[0, 0.7, -0.18]} s={[0.44, 0.46, 0.06]} c={c} rough={0.6} />
+      <Box p={[0, 0.44, 0]} s={[0.44, 0.07, 0.44]} r={0.03} c={c} rough={0.6} />
+      {/* suyanchiq orqaga biroz qiya (S9-4) */}
+      <group position={[0, 0.47, -0.18]} rotation={[-0.12, 0, 0]}>
+        <Box p={[0, 0.23, 0]} s={[0.44, 0.46, 0.06]} r={0.03} c={c} rough={0.6} />
+      </group>
       <mesh position={[0, 0.22, 0]}><cylinderGeometry args={[0.03, 0.03, 0.4, 8]} />{MM(STEEL)}</mesh>
       {[0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return <mesh key={i} position={[Math.cos(a) * 0.2, 0.03, Math.sin(a) * 0.2]}><boxGeometry args={[0.2, 0.04, 0.05]} />{MM("#4a4f57")}</mesh>; })}
     </group>
@@ -872,8 +881,11 @@ function Armchair({ p, ry = 0, c = "#7a5a44" }: { p: V3; ry?: number; c?: string
   return (
     <group position={p} rotation={[0, ry, 0]}>
       <Box p={[0, 0.22, 0]} s={[0.8, 0.26, 0.75]} r={0.04} c={c} rough={0.85} />
-      <Box p={[0, 0.4, 0.05]} s={[0.58, 0.12, 0.6]} r={0.04} c={c} rough={0.75} />
-      <Box p={[0, 0.62, -0.31]} s={[0.8, 0.56, 0.14]} r={0.04} c={c} rough={0.85} />
+      <Box p={[0, 0.4, 0.05]} s={[0.58, 0.12, 0.6]} r={0.05} c={c} rough={0.75} />
+      {/* suyanchiq orqaga biroz qiya (S9-4) */}
+      <group position={[0, 0.34, -0.31]} rotation={[-0.12, 0, 0]}>
+        <Box p={[0, 0.28, 0]} s={[0.8, 0.56, 0.14]} r={0.05} c={c} rough={0.85} />
+      </group>
       {[-0.34, 0.34].map((x) => <Box key={x} p={[x, 0.46, 0]} s={[0.12, 0.22, 0.72]} r={0.04} c={c} rough={0.85} />)}
       {[-0.32, 0.32].flatMap((x) => [-0.28, 0.28].map((z) => <Box key={`${x},${z}`} p={[x, 0.04, z]} s={[0.05, 0.08, 0.05]} c="#3a2e22" rough={0.6} />))}
     </group>

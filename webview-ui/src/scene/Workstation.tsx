@@ -245,10 +245,16 @@ function Workstation({ seatIndex, agent }: { seatIndex: number; agent?: AgentVie
 
       {/* Zamonaviy ergonomik kursi (5-yulduzli baza) */}
       <group position={[0, 0, 0.62]}>
-        <B p={[0, 0.46, 0]} s={[0.48, 0.07, 0.48]} m={CHAIR_M} />
-        <B p={[0, 0.74, 0.22]} s={[0.46, 0.5, 0.06]} m={CHAIR_M} />
-        {/* qo'l tayanchlar */}
-        {[-0.26, 0.26].map((x) => <B key={x} p={[x, 0.56, 0.05]} s={[0.05, 0.04, 0.3]} m={ARM_M} cast={false} />)}
+        {/* yostiqli o'rindiq (S9-4: yumaloq) */}
+        <B p={[0, 0.465, 0]} s={[0.48, 0.08, 0.48]} m={CHAIR_M} r={0.035} />
+        {/* suyanchiq — orqaga biroz qiya, o'rindiqqa tirgak bilan ulangan */}
+        <group position={[0, 0.5, 0.22]} rotation={[0.12, 0, 0]}>
+          <B p={[0, 0.27, 0]} s={[0.46, 0.48, 0.06]} m={CHAIR_M} r={0.03} />
+        </group>
+        <B p={[0, 0.5, 0.25]} s={[0.07, 0.12, 0.03]} m={POST_M} cast={false} />
+        {/* qo'l tayanchlar — ustunda (ilgari havoda turardi) */}
+        {[-0.26, 0.26].map((x) => <B key={x} p={[x, 0.56, 0.05]} s={[0.05, 0.035, 0.3]} m={ARM_M} cast={false} />)}
+        {[-0.26, 0.26].map((x) => <B key={`p${x}`} p={[x, 0.48, 0.1]} s={[0.025, 0.14, 0.03]} m={ARM_M} cast={false} />)}
         <mesh position={[0, 0.22, 0]} geometry={cyl(0.04, 0.05, 0.44, 10)} material={POST_M} />
         {[0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return <B key={i} p={[Math.cos(a) * 0.22, 0.04, Math.sin(a) * 0.22]} s={[0.22, 0.04, 0.05]} m={STAR_M} />; })}
       </group>
