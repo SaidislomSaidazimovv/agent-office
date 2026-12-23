@@ -72,7 +72,8 @@ export const ROOMS: RoomDef[] = [
   // Pastki qator (z ∈ [9.5, 16])
   { key: "library", side: "bottom", x0: -23, x1: -11, doorX: -17, doorW: 2.4, floor: "library", surface: "wood", glass: false },
   { key: "focus", side: "bottom", x0: -11, x1: -3, doorX: -7, doorW: 2, floor: "focus", surface: "carpet", glass: false },
-  { key: "lounge", side: "bottom", x0: -3, x1: 7, doorX: 2, doorW: 2, floor: "lounge", surface: "wood", glass: false },
+  // Eshik o'ngroqda: ochiq tavaqa resepshn ortidagi logotip panelini to'smaydi
+  { key: "lounge", side: "bottom", x0: -3, x1: 7, doorX: 5, doorW: 2, floor: "lounge", surface: "wood", glass: false },
   { key: "glassB", side: "bottom", x0: 7, x1: 15, doorX: 11, doorW: 2, floor: "glass", surface: "carpet", glass: true },
   { key: "glassC", side: "bottom", x0: 15, x1: 23, doorX: 19, doorW: 2, floor: "glass", surface: "carpet", glass: true },
 ];
@@ -207,7 +208,9 @@ export const OPEN_FURNITURE: FurnitureItem[] = [
   { type: "standBoard", x: 3.4, z: 1.5, ry: -Math.PI / 2 },
   // Kofe nuqtasi va printer burchagi — yuqori xonalar devori yonida (eshiklardan chetda)
   { type: "coffeePoint", x: 6.5, z: -9.05, against: true },
-  { type: "printer", x: -7.5, z: -9.05, against: true },
+  // Printer oshxona devorining chap chetida — ochiq tavaqa (x −6..−7.8) yetmaydi.
+  // Eshikning o'ng tomoni markaziy yo'lakni to'sardi (nav).
+  { type: "printer", x: -8.8, z: -9.05, against: true },
   // Lokerlar va telefon kabinalari — chap devor (iso kameraga qaragan uzoq devor;
   // o'ng devor yaqin tomonda — u yerda faqat orqasi ko'rinardi). Lokerlar devor
   // soati (z −6, 2.35 m) ostida, rasmlar (z 0 va 6) bilan to'qnashmaydi.
