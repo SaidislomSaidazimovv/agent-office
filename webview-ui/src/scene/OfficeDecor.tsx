@@ -1064,13 +1064,14 @@ function Sink({ p, ry = 0 }: { p: V3; ry?: number }) {
     </group>
   );
 }
+// Kabina orqasi — bino devori (lokal z −0.85): unitaz bachogi unga taqaladi,
+// yon panellar devordan oldinga chiqadi (hojatxona kabinasidagidek).
 function Stall({ p }: { p: V3 }) {
   return (
     <group position={p}>
-      <Toilet p={[0, 0, 0]} />
-      <Box p={[-0.75, 0.9, -0.2]} s={[0.06, 1.8, 1.6]} c="#c8d0d4" />
-      <Box p={[0.75, 0.9, -0.2]} s={[0.06, 1.8, 1.6]} c="#c8d0d4" />
-      <Box p={[0, 0.9, -1.0]} s={[1.5, 1.8, 0.06]} c="#c8d0d4" />
+      <Toilet p={[0, 0, -0.49]} />
+      <Box p={[-0.75, 0.9, -0.125]} s={[0.06, 1.8, 1.45]} c="#c8d0d4" />
+      <Box p={[0.75, 0.9, -0.125]} s={[0.06, 1.8, 1.45]} c="#c8d0d4" />
     </group>
   );
 }

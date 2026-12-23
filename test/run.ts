@@ -2028,14 +2028,6 @@ test("xona belgilari: har xonada bitta, eshik teshigi ustida emas, yo'lak tomond
 // S9-1 tuzatgan sari ro'yxatdan o'chiriladi. Ro'yxat haqiqat bilan AYNAN teng
 // bo'lishi shart: yangi buzilish ham, tuzatilib eskirgan yozuv ham testni yiqitadi.
 const PLACEMENT_KNOWN = [
-  "against:stall@9.8,-15", // unitaz kabina orqa devoridan 0.5 m oldinda
-  "against:stall@11.8,-15",
-  "against:bookshelf@-21.5,11", // kutubxona: old devordan 1.2 m, orqasi eshikka
-  "against:bookshelf@-18.5,11",
-  "against:bookshelf@-15.5,11",
-  "against:emptyDesk@-7,14.5", // fokus/shisha ofis stollari devordan ~1 m
-  "against:emptyDesk@9.5,14.5",
-  "against:emptyDesk@12.5,14.5",
   "door:kitchen>printer@-7.5,-9.05", // tavaqa printer ichidan o'tadi
   "cover:lounge>logoWall@-1,9.36", // tavaqa logotip panelini to'sadi
   "fpv:start", // ikki o'simlik va resepshn orasida qisilgan
