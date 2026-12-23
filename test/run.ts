@@ -36,7 +36,7 @@ import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
-import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, perimeterOpenCoord, perimeterSide, WALL_HUNG, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
+import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, perimeterOpenCoord, perimeterSide, WALL_HUNG, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, furnitureShadeRects, SHADE_BASE, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
 import { translate } from "../webview-ui/src/i18n.js";
 import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "../webview-ui/src/scene/architecture.js";
 import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layoutMigrate.js";
@@ -2149,6 +2149,35 @@ test("iso kesim (S9-2): ichki devorga osilgan buyumlar iso'da yashirin, tashqi d
     const bx = it.x - back * Math.sin(ry), bz = it.z - back * Math.cos(ry);
     assert.ok(Math.abs(Math.abs(bx) - W2) < 0.07 || Math.abs(Math.abs(bz) - D2) < 0.07, `${id(it)}: tashqi devorda`);
   }
+});
+
+test("mebel kontakt soyasi (S9-3): ko'rinadigan taglik — to'qnashuv izidan chiqmaydi, aylanish to'g'ri", () => {
+  const items = [...OPEN_FURNITURE, ...ROOM_FURNITURE, ...ROOM_DECOR];
+  const rects = furnitureShadeRects();
+  // Har SHADE_BASE turidagi buyum (hammasi to'g'ri burchakda) o'z taglik qutilarini beradi
+  const want = items.reduce((n, it) => n + (SHADE_BASE[it.type as keyof typeof SHADE_BASE]?.length ?? 0), 0);
+  assert.ok(want > 30, "soya qamrovi: rejadagi yaxlit mebel");
+  assert.equal(rects.length, want);
+  const E = 1e-6;
+  const inside = (a: { x0: number; x1: number; z0: number; z1: number }, b: typeof a) =>
+    a.x0 >= b.x0 - E && a.x1 <= b.x1 + E && a.z0 >= b.z0 - E && a.z1 <= b.z1 + E;
+  // Bino ichida
+  const W2 = BUILDING.W / 2, D2 = BUILDING.D / 2;
+  for (const r of rects) assert.ok(inside(r, { x0: -W2, x1: W2, z0: -D2, z1: D2 }), `bino ichida: ${JSON.stringify(r)}`);
+  // Ochiq maydon / xona jihozlari: ko'rinadigan taglik to'qnashuv oyoq izidan katta emas
+  // (katta bo'lsa soya mebeldan uzoqda "suzib" turadi)
+  for (const it of [...OPEN_FURNITURE, ...ROOM_FURNITURE]) {
+    const base = SHADE_BASE[it.type as keyof typeof SHADE_BASE];
+    if (!base) continue;
+    const fp = itemRect(it)!;
+    const mine = rects.filter((r) => inside(r, { x0: it.x - 4, x1: it.x + 4, z0: it.z - 4, z1: it.z + 4 }) && inside(r, fp));
+    assert.ok(mine.length >= base.length, `${it.type}@${it.x},${it.z}: taglik oyoq izi ichida`);
+  }
+  // Aylanish: shkaflar (ry π/2) — chap devor bo'ylab cho'zilgan
+  assert.ok(rects.some((r) => Math.abs(r.x0 - (-22.6 - 0.225)) < E && Math.abs(r.x1 - (-22.6 + 0.225)) < E && Math.abs(r.z0 - (-4.4 - 1.5)) < E && Math.abs(r.z1 - (-4.4 + 1.5)) < E));
+  // Siljish: printer tumbasi (x −0.3) va baland shkafi (x +0.45)
+  assert.ok(rects.some((r) => Math.abs(r.x0 - (-8.8 - 0.65)) < E && Math.abs(r.x1 - (-8.8 + 0.05)) < E));
+  assert.ok(rects.some((r) => Math.abs(r.x0 - (-8.8 + 0.15)) < E && Math.abs(r.x1 - (-8.8 + 0.75)) < E));
 });
 
 test("yorliqlar: uzoqda yashirin; tanlangan / e'tibor talab qilgan doim ko'rinadi; FPV masofa bo'yicha", () => {

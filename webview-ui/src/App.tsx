@@ -10,6 +10,8 @@ import { clampTargetDelta, fitIsoView, groundStep } from "./scene/cameraFit";
 import { setActiveSeats, setPlacedRects } from "./scene/collision";
 import ConflictLinks from "./scene/ConflictLinks";
 import LabelDeclutter from "./scene/LabelDeclutter";
+import NightBloom from "./scene/NightBloom";
+import { useDaylight } from "./scene/daylight";
 import FirstPersonView from "./scene/FirstPersonView";
 import { footprint } from "./scene/furniture";
 import OfficeDecor from "./scene/OfficeDecor";
@@ -318,6 +320,7 @@ export default function App() {
   const quality = useSettings((s) => s.quality);
   const autoTier = useAutoTier((s) => s.tier);
   const tier = quality === "auto" ? autoTier : quality;
+  const lampsOn = useDaylight((s) => s.params.lamps);
   const textMode = useSettings((s) => s.textMode);
   const focusEl = useRef<HTMLDivElement>(null);
 
@@ -384,6 +387,8 @@ export default function App() {
         {quality === "auto" && <AutoQuality />}
         <ShadowUpdater every={shadowEvery(tier)} />
         <PauseWhenHidden />
+        {/* S9-3: tungi porlash — faqat High sifatda va lampalar yonganda */}
+        {tier === "high" && lampsOn && <NightBloom />}
         {/* Fon rangi Room ichidagi Daylight'da (kun/tun sikli) */}
         {cameraMode === "iso" ? (
           <>

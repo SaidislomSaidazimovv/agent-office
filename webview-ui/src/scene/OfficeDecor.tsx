@@ -11,7 +11,7 @@ import { useDaylight } from "./daylight";
 import { ContactShade, type ShadeSet } from "./contactShade";
 import { type Key, translate, useLang } from "../i18n";
 import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "./architecture";
-import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, type DeskCluster, DISTRICT, type FurnitureItem, ISO_WALL_H, isoCutHides, OPEN_FURNITURE, type PerimSide, perimeterOpenCoord, perimeterSide, WALL_HUNG, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, type RoomDef, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
+import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, furnitureShadeRects, type DeskCluster, DISTRICT, type FurnitureItem, ISO_WALL_H, isoCutHides, OPEN_FURNITURE, type PerimSide, perimeterOpenCoord, perimeterSide, WALL_HUNG, PERIM_VIS_HALF, ROOM_DECOR, ROOM_FURNITURE, ROOM_LINE, type RoomDef, ROOMS, roomZ, WALL_VIS_HALF, wallRects } from "./officeLayout";
 import { LightPools, type Pool } from "./lightPools";
 import { StaticBatch } from "./StaticBatch";
 import { FLOOR_TEX_SIZE, type FloorKind, floorGeometry, floorTexture } from "./textures";
@@ -1194,13 +1194,16 @@ const STANDING_LAMP_POOL: Pool[] = [{ x: 0, y: FLOOR_Y, z: 0, r: 3, color: "#ffd
 
 // Bino ichki chegarasi — CHIZILGAN perimetr devor yuzigacha.
 const INTERIOR = { x0: -BUILDING.W / 2 + PERIM_VIS_HALF, x1: BUILDING.W / 2 - PERIM_VIS_HALF, z0: -BUILDING.D / 2 + PERIM_VIS_HALF, z1: BUILDING.D / 2 - PERIM_VIS_HALF };
-// Devor tagidagi kontakt qorong'iligi (arzon AO) — ofis rejasidan. Faqat
-// devorlar: mebelning to'qnashuv to'rtburchaklari haqiqiy shaklidan kattaroq
-// (zaxira bilan), ular atrofidagi tasma mebeldan uzoqda "suzib" turgan qorong'i
-// ramka bo'lib chiqdi. Mebelni quyosh soyasi yerga bog'laydi.
-// Chizilgan devor yuzidan boshlanadi (to'qnashuv qalinligidan emas — aks holda
-// devor bilan qorong'i tasma orasida ~4 sm yorug' chiziq qolardi).
-const SHADE_SETS: ShadeSet[] = [{ rects: wallRects(WALL_VIS_HALF, PERIM_VIS_HALF), width: 0.55, k: 0.28 }];
+// Devor va mebel tagidagi kontakt qorong'iligi (arzon AO) — ofis rejasidan.
+// Devorlar chizilgan yuzidan boshlanadi (to'qnashuv qalinligidan emas — aks
+// holda devor bilan qorong'i tasma orasida ~4 sm yorug' chiziq qolardi).
+// Mebel (S9-3): to'qnashuv to'rtburchaklari emas (ular zaxira bilan katta —
+// tasma mebeldan uzoqda "suzib" turardi), KO'RINADIGAN taglik (SHADE_BASE);
+// faqat polga yaxlit tegadigan buyumlar, torroq va yengilroq tasma.
+const SHADE_SETS: ShadeSet[] = [
+  { rects: wallRects(WALL_VIS_HALF, PERIM_VIS_HALF), width: 0.55, k: 0.28 },
+  { rects: furnitureShadeRects(), width: 0.3, k: 0.22, fill: true },
+];
 // Plintus (qattiq devorlar — shisha old devorlarda pastki rels bor) va eshik ostonalari.
 const BASEBOARD_C = "#6f6a63";
 const BASEBOARDS = baseboardBoxes(wallRects(WALL_VIS_HALF, PERIM_VIS_HALF, false), INTERIOR);

@@ -17,6 +17,9 @@ export interface ShadeSet {
   width: number;
   /** Qorong'ilik (0..1) — vertex rangning alfa o'rnida (rang = 1 − k). */
   k: number;
+  /** To'rtburchak ichi ham to'liq qorong'i (oyoqli mebel: kreslo/divan tagidagi
+   *  pol iso'dan ko'rinadi — usiz tasma orasida yorug' chiziq qolardi). */
+  fill?: boolean;
 }
 
 /** Tasmalar geometriyasi: har to'rtburchak tomoniga bitta to'rtburchak. uv.y:
@@ -28,9 +31,9 @@ export function buildShadeGeometry(sets: ShadeSet[], y: number, clip: Rect): THR
   const col: number[] = [];
   const idx: number[] = [];
   let n = 0;
-  const quad = (a: [number, number], b: [number, number], c: [number, number], d: [number, number], k: number) => {
-    // a,b — to'siq cheti (uv.y = 0); c,d — tashqi chekka (uv.y = 1)
-    for (const [[x, z], u, v] of [[a, 0, 0], [b, 1, 0], [c, 1, 1], [d, 0, 1]] as [[number, number], number, number][]) {
+  const quad = (a: [number, number], b: [number, number], c: [number, number], d: [number, number], k: number, far = 1) => {
+    // a,b — to'siq cheti (uv.y = 0); c,d — tashqi chekka (uv.y = far; 0 — butunlay qorong'i)
+    for (const [[x, z], u, v] of [[a, 0, 0], [b, 1, 0], [c, 1, far], [d, 0, far]] as [[number, number], number, number][]) {
       pos.push(x, y, z);
       uv.push(u, v);
       col.push(k, k, k);
@@ -44,6 +47,7 @@ export function buildShadeGeometry(sets: ShadeSet[], y: number, clip: Rect): THR
   for (const s of sets) {
     const w = s.width;
     for (const r of s.rects) {
+      if (s.fill) quad([cx(r.x0), cz(r.z1)], [cx(r.x1), cz(r.z1)], [cx(r.x1), cz(r.z0)], [cx(r.x0), cz(r.z0)], s.k, 0);
       // Har tomon: chiziq bino ichida bo'lsa (chegarada emas) — tasma.
       if (r.z0 > clip.z0 + 1e-6) quad([cx(r.x0), r.z0], [cx(r.x1), r.z0], [cx(r.x1), cz(r.z0 - w)], [cx(r.x0), cz(r.z0 - w)], s.k); // −z tomon
       if (r.z1 < clip.z1 - 1e-6) quad([cx(r.x1), r.z1], [cx(r.x0), r.z1], [cx(r.x0), cz(r.z1 + w)], [cx(r.x1), cz(r.z1 + w)], s.k); // +z

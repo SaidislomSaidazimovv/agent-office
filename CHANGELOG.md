@@ -5,12 +5,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **A soft glow at night.** On the High quality setting the neon sign, lamps
+  and screens glow softly after dark. Medium and Low, and the daytime office,
+  look exactly as before.
+
 ### Changed
 
 - **See into every room from above.** In the overview the room walls are cut
   to 1.2 m, so desks, sofas, shelves and the people in them are no longer
   hidden behind full-height walls. Doorways are open and each room's name
   plate stands on top of its wall. First person keeps full walls and doors.
+- **Furniture sits on the floor.** Cabinets, shelves, server racks, counters,
+  sofas and armchairs now have a soft shadow where they meet the floor, like
+  the walls already had, so they no longer look pasted on.
 
 ### Fixed
 
