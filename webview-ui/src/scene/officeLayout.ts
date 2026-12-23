@@ -199,8 +199,9 @@ export const OPEN_FURNITURE: FurnitureItem[] = [
   { type: "plant", x: 16, z: 6, scale: 1.1 },
   { type: "plant", x: -16, z: -6, scale: 1.1 },
   { type: "plant", x: 16, z: -6, scale: 1.1 },
-  { type: "plant", x: -1.5, z: 5, scale: 0.9 },
-  { type: "plant", x: 1.5, z: 5, scale: 0.9 },
+  // Resepshn uchlari ro'parasida — FPV boshlang'ich joyi (0, 5.5) ular orasida qisilmasin
+  { type: "plant", x: -2.2, z: 5, scale: 0.9 },
+  { type: "plant", x: 2.2, z: 5, scale: 0.9 },
   // ── S8-5: ochiq maydon jihozlari ──
   // (Markaz x ±5.4, z −4.5..−8.4 — S8-6 gacha overflow qatorlari uchun bo'sh.)
   // Hamkorlik zonasi — markazda

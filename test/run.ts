@@ -2025,12 +2025,10 @@ test("xona belgilari: har xonada bitta, eshik teshigi ustida emas, yo'lak tomond
 // devorga botishi ≤ 6 sm) va old tomoni devordan qaraydi; `faces` — old tomoni
 // (lokal +z) berilgan nuqtaga ±45° ichida qaraydi. Eshik tavaqasi mebelga
 // urilmaydi va devordagi buyumni to'smaydi; FPV boshlang'ich joyidan har tomonga
-// kamida 1 m yurish mumkin. Hozirgi buzilishlar (audit 2026-12-22) KNOWN'da —
-// S9-1 tuzatgan sari ro'yxatdan o'chiriladi. Ro'yxat haqiqat bilan AYNAN teng
-// bo'lishi shart: yangi buzilish ham, tuzatilib eskirgan yozuv ham testni yiqitadi.
-const PLACEMENT_KNOWN = [
-  "fpv:start", // ikki o'simlik va resepshn orasida qisilgan
-];
+// kamida 1 m yurish mumkin. Audit (2026-12-22) topgan 14 buzilishning hammasi
+// S9-1 da tuzatildi — ro'yxat bo'sh. Ro'yxat haqiqat bilan AYNAN teng bo'lishi
+// shart: yangi buzilish ham, tuzatilib eskirgan yozuv ham testni yiqitadi.
+const PLACEMENT_KNOWN: string[] = [];
 test("joylashuv shartnomalari: devorga taqalgan, to'g'ri tomonga qaragan, eshik urilmaydi, FPV start erkin — buzilishlar faqat ma'lum ro'yxatda", () => {
   const TOUCH_GAP = 0.06, EMBED = 0.06;
   type Placed = { type: string; x: number; z: number; ry?: number; against?: boolean; faces?: [number, number] };
