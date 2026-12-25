@@ -2348,6 +2348,24 @@ test("humanRig (S9-5): qo'l — kaft yassi, bosh barmoq ichkarida, uzunligi avva
   }
 });
 
+test("humanRig (S9-5): kiyim uslubi — kalitda, LOD low'da yo'q, tafsilotlar ko'krakdan uzoqlashmaydi", () => {
+  const base = { ...ROLE_PRESETS.frontend, accessory: null };
+  for (const p of Object.values(ROLE_PRESETS)) assert.ok(p.outfit, `${p.label}: uslub berilgan`);
+  const plain = buildHumanGeometry({ ...base, outfit: undefined }, "high").getAttribute("position").count;
+  const spine = bindPosition("spine");
+  for (const outfit of ["shirt", "hoodie", "sweater"] as const) {
+    const s = { ...base, outfit }, g = buildHumanGeometry(s, "high"), pos = g.getAttribute("position"), si = g.getAttribute("skinIndex");
+    assert.ok(pos.count > plain, outfit);
+    assert.notEqual(humanGeometry(s, "high"), humanGeometry({ ...base, outfit: undefined }, "high"), `${outfit}: kesh kaliti farq qiladi`);
+    assert.equal(buildHumanGeometry(s, "low").getAttribute("position").count, buildHumanGeometry({ ...base, outfit: undefined }, "low").getAttribute("position").count);
+    for (let i = 0; i < pos.count; i++) {
+      if (BONES[si.getX(i)].name !== "spine") continue;
+      assert.ok(pos.getZ(i) > -0.125 && pos.getZ(i) < 0.145, `${outfit}: z ${pos.getZ(i).toFixed(3)}`);
+      assert.ok(pos.getY(i) - spine.y < 0.48, `${outfit}: yoqa iyakka tegmaydi`);
+    }
+  }
+});
+
 test("humanGeometry: bir xil ko'rinish — bitta umumiy geometriya; LOD low yengilroq", () => {
   const s = ROLE_PRESETS.backend;
   assert.equal(humanGeometry({ ...s }, "high"), humanGeometry({ ...s }, "high"), "kesh qiymat bo'yicha");

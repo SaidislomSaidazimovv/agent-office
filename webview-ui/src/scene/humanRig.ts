@@ -151,6 +151,53 @@ function hairParts(s: CharSkin): Part[] {
   return out;
 }
 
+/** Gavda profili (radius, y — umurtqa suyagidan). z bo'yicha TORSO_Z marta yassi. */
+const TORSO: [number, number][] = [[0.001, -0.06], [0.135, -0.05], [0.13, 0.04], [0.15, 0.16], [0.165, 0.25], [0.15, 0.31], [0.1, 0.355], [0.05, 0.37], [0.001, 0.372]];
+const TORSO_Z = 0.66;
+/** Ko'krak yuzasining y balandlikdagi old chuqurligi (tugma, cho'ntak shu yerda yotadi). */
+function chestZ(y: number): number {
+  for (let i = 1; i < TORSO.length; i++) {
+    const [r0, y0] = TORSO[i - 1], [r1, y1] = TORSO[i];
+    if (y <= y1) return (r0 + ((r1 - r0) * (y - y0)) / (y1 - y0)) * TORSO_Z;
+  }
+  return 0;
+}
+
+/** Rang yorug'mi (tag/tikuv rangi qarama-qarshi tanlanadi). */
+const luma = (hex: string) => { const c = new THREE.Color(hex); return c.r * 0.3 + c.g * 0.59 + c.b * 0.11; };
+const isLight = (hex: string) => luma(hex) > 0.35;
+/** Hoshiya (manjet, etak, yoqa) — matodan to'qroq; deyarli qora matoda sal ochroq. */
+const trimOf = (hex: string) => shade(hex, luma(hex) < 0.05 ? 0.035 : -0.25);
+
+/** Kiyim tafsilotlari (S9-5): yoqa, tugma, kapyushon, cho'ntak, etak — rol uslubi. */
+function outfitParts(s: CharSkin): Part[] {
+  const trim = trimOf(s.top);
+  const hem = () => part(new THREE.CylinderGeometry(0.141, 0.149, 0.045, 14, 1, true), trim, "spine", [0, -0.008, 0], [1, 1, 0.71]);
+  switch (s.outfit) {
+    case "shirt": {
+      // Yoqa oldi ochiq (θ=π — yuz tomoni), ikki uchi ko'krakka qayrilgan
+      const out = [part(new THREE.CylinderGeometry(0.06, 0.08, 0.034, 14, 1, true, Math.PI + 0.4, Math.PI * 2 - 0.8), trim, "spine", [0, 0.372, 0], [1, 1, 0.92])];
+      for (const sx of [-1, 1]) out.push(part(box(0.042, 0.034, 0.008), trim, "spine", [sx * 0.036, 0.352, -0.071], [1, 1, 1], [0.75, sx * -0.25, sx * 0.55]));
+      for (const y of [0.29, 0.22, 0.15, 0.08]) out.push(part(ball(0.0065, 6, 4), trim, "spine", [0, y, -chestZ(y) - 0.001], [1, 1, 0.6]));
+      return out;
+    }
+    case "hoodie": {
+      const out = [
+        hem(),
+        part(new THREE.TorusGeometry(0.066, 0.02, 6, 16), trim, "spine", [0, 0.366, 0.004], [1, 0.95, 1], [Math.PI / 2, 0, 0]),
+        part(ball(0.085, 12, 8), s.top, "spine", [0, 0.335, 0.085], [1.05, 0.75, 0.6]), // tashlangan kapyushon
+        part(box(0.15, 0.075, 0.014), trim, "spine", [0, 0.065, -chestZ(0.065) - 0.001], [1, 1, 1], [0.1, 0, 0]),
+      ];
+      for (const x of [-0.026, 0.026]) out.push(part(new THREE.CylinderGeometry(0.004, 0.004, 0.085, 5), "#e9e6df", "spine", [x, 0.295, -chestZ(0.295) - 0.004], [1, 1, 1], [-0.12, 0, 0]));
+      return out;
+    }
+    case "sweater":
+      return [hem(), part(new THREE.TorusGeometry(0.056, 0.014, 6, 16), trim, "spine", [0, 0.374, 0], [1, 1, 1.4], [Math.PI / 2, 0, 0])];
+    default:
+      return [];
+  }
+}
+
 function accessoryParts(s: CharSkin): Part[] {
   switch (s.accessory) {
     case "glasses": {
@@ -198,6 +245,12 @@ export function buildHumanGeometry(s: CharSkin, lod: "high" | "low" = "high"): T
     parts.push(part(capsule(0.056, 0.3), s.bottom, knee, [0, -0.21, 0]));
     // Poyabzal tagi polda (y≈0) va boldir uchini qoplaydi (to'piqda tirqish yo'q).
     parts.push(part(ball(0.06, 10, 6), s.shoes, ankle, [0, -0.045, -0.045], [1.05, 0.9, 1.9]));
+    if (lod === "high") {
+      // Tag — poyabzalga qarama-qarshi rangda, polda tekis yotadi
+      parts.push(part(new THREE.CylinderGeometry(0.06, 0.06, 0.022, 14), isLight(s.shoes) ? shade(s.shoes, -0.45) : "#cfcac0", ankle, [0, -0.088, -0.045], [1.08, 1, 1.92]));
+      // Shim pochasi
+      parts.push(part(new THREE.CylinderGeometry(0.057, 0.059, 0.03, 10, 1, true), trimOf(s.bottom), knee, [0, -0.35, 0]));
+    }
   };
   const arms = (side: "L" | "R") => {
     const sh = `shoulder${side}` as BoneName, el = `elbow${side}` as BoneName;
@@ -208,6 +261,8 @@ export function buildHumanGeometry(s: CharSkin, lod: "high" | "low" = "high"): T
       parts.push(part(ball(0.044, 8, 6), s.skin, el, [0, -0.225, 0.02], [0.85, 1.15, 0.75]));
       return;
     }
+    // Yeng uchi
+    parts.push(part(new THREE.CylinderGeometry(0.044, 0.041, 0.03, 10), trimOf(s.top), el, [0, -0.17, 0.01]));
     // Qo'l (S9-5): bilak → kaft → birlashgan barmoqlar + ichkariga qaragan bosh
     // barmoq. Kaft tekisligi +z ga — yozayotganda (bilak oldinga) pastga, klaviaturaga
     // qaraydi. Umumiy uzunlik avvalgi sharcha bilan bir xil: qo'l stolga botmaydi.
@@ -225,7 +280,7 @@ export function buildHumanGeometry(s: CharSkin, lod: "high" | "low" = "high"): T
   parts.push(part(lathe([[0.001, -0.075], [0.1, -0.07], [0.15, -0.035], [0.155, 0.02], [0.14, 0.1], [0.001, 0.11]]), s.bottom, "pelvis", [0, 0, 0], [1, 1, 0.7]));
   legs("L");
   legs("R");
-  parts.push(part(lathe([[0.001, -0.06], [0.135, -0.05], [0.13, 0.04], [0.15, 0.16], [0.165, 0.25], [0.15, 0.31], [0.1, 0.355], [0.05, 0.37], [0.001, 0.372]]), s.top, "spine", [0, 0, 0], [1, 1, 0.66]));
+  parts.push(part(lathe(TORSO), s.top, "spine", [0, 0, 0], [1, 1, TORSO_Z]));
   // Bel chizig'i (kamar) — shim bilan ko'ylak chegarasi
   parts.push(part(new THREE.CylinderGeometry(0.142, 0.142, 0.022, 14, 1, true), shade(s.bottom, -0.35), "pelvis", [0, 0.085, 0], [1, 1, 0.7]));
   parts.push(part(new THREE.CylinderGeometry(0.045, 0.05, 0.1, 10), s.skin, "spine", [0, 0.42, 0]));
@@ -244,7 +299,7 @@ export function buildHumanGeometry(s: CharSkin, lod: "high" | "low" = "high"): T
     }
     parts.push(part(ball(0.02, 8, 6), s.skin, "head", [0, -0.018, -0.116], [1, 1.15, 1.3]));
     parts.push(part(box(0.042, 0.007, 0.01), MOUTH, "head", [0, -0.058, -0.106]));
-    parts.push(...accessoryParts(s));
+    parts.push(...accessoryParts(s), ...outfitParts(s));
   }
 
   // Atributlar: position, normal, color, skinIndex, skinWeight (uv tashlanadi)
@@ -287,10 +342,14 @@ export function buildBones(): THREE.Bone[] {
   return bones;
 }
 
+/** Ko'rinish kaliti — geometriyaga ta'sir qiladigan HAMMA maydon (yangi maydon shu yerga). */
+export const skinKeyOf = (s: CharSkin): string =>
+  [s.skin, s.hair, s.hairStyle, s.top, s.bottom, s.shoes, s.accessory ?? "", s.outfit ?? ""].join("|");
+
 // Geometriya keshi — bir xil ko'rinishdagi agentlar bitta geometriyani bo'lishadi.
 const geoCache = new Map<string, THREE.BufferGeometry>();
 export function humanGeometry(s: CharSkin, lod: "high" | "low"): THREE.BufferGeometry {
-  const key = [s.skin, s.hair, s.hairStyle, s.top, s.bottom, s.shoes, s.accessory ?? "", lod].join("|");
+  const key = `${skinKeyOf(s)}|${lod}`;
   let g = geoCache.get(key);
   if (!g) {
     g = buildHumanGeometry(s, lod);
