@@ -18,6 +18,17 @@ export function hudKey(key: string, o: { typing: boolean; mode: CameraMode; sele
   return key === "ArrowLeft" ? "prev" : key === "ArrowRight" ? "next" : null;
 }
 
+/** Yurish / Shift bilan tez yurish (m/s). */
+export const WALK_SPEED = 2.6;
+export const RUN_SPEED = 4.2;
+
+/** Tezlikni maqsadga yumshoq yaqinlashtiradi (~0.2 s) — keskin boshlanish va to'xtash yo'q.
+ *  Kadr chastotasiga bog'liq emas; juda kichik qoldiq 0 ga tushadi. */
+export function glide(v: number, target: number, dt: number): number {
+  const n = target + (v - target) * Math.exp(-12 * dt);
+  return Math.abs(n - target) < 0.02 ? target : n;
+}
+
 interface KeyLike { code: string; target?: unknown; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
 
 /** Bosib turilgan yurish tugmalari. */
@@ -36,6 +47,9 @@ export class WalkKeys {
   }
   private on(...codes: string[]): number {
     return codes.some((c) => this.held.has(c)) ? 1 : 0;
+  }
+  get running(): boolean {
+    return this.on("ShiftLeft", "ShiftRight") === 1;
   }
   /** Oldinga (+) / orqaga (−) va o'ngga (+) / chapga (−). */
   axes(): { fwd: number; side: number } {

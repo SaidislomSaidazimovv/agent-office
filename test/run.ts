@@ -35,7 +35,7 @@ import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { type Activity, activityOf, holdActivity, POSE_HOLD_S, toolKind } from "../webview-ui/src/scene/activity.js";
-import { hudKey, WalkKeys } from "../webview-ui/src/scene/fpvMotion.js";
+import { glide, hudKey, RUN_SPEED, WALK_SPEED, WalkKeys } from "../webview-ui/src/scene/fpvMotion.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { COMMAND_TYPING_S, helperSlot, sitPose } from "../webview-ui/src/scene/poses.js";
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
@@ -2274,6 +2274,18 @@ test("fpv (S9-7): strelka FPV'da agent tanlamaydi; fokus yo'qolsa to'xtaydi; mat
   k.down({ code: "KeyW", target: { tagName: "DIV" } });
   k.up({ code: "KeyW", target: { tagName: "INPUT" } });
   assert.equal(k.axes().fwd, 0);
+});
+
+test("fpv (S9-7): yumshoq tezlik — kadr chastotasiga bog'liq emas, to'liq to'xtaydi; Shift — tez", () => {
+  const run = (fps: number, secs: number, from: number, to: number) => { let v = from; for (let i = 0; i < Math.round(fps * secs); i++) v = glide(v, to, 1 / fps); return v; };
+  for (const secs of [0.1, 0.3]) assert.ok(Math.abs(run(30, secs, 0, WALK_SPEED) - run(120, secs, 0, WALK_SPEED)) < 0.03, "30 va 120 fps bir xil");
+  assert.ok(run(60, 0.05, 0, WALK_SPEED) < WALK_SPEED * 0.6, "birdan to'liq tezlikka chiqmaydi");
+  assert.equal(run(60, 0.5, 0, WALK_SPEED), WALK_SPEED, "yarim soniyada to'liq tezlik");
+  assert.equal(run(60, 0.6, RUN_SPEED, 0), 0, "to'liq to'xtaydi (sudralib yurmaydi)");
+  const k = new WalkKeys();
+  assert.equal(k.running, false);
+  k.down({ code: "ShiftLeft" }); assert.equal(k.running, true);
+  k.up({ code: "ShiftLeft" }); assert.equal(k.running, false);
 });
 
 test("activity (S9-6): poza faqat haqiqiy tool/statusdan; notanish tool — umumiy", () => {

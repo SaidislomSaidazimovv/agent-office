@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { useOffice } from "../store";
 import { slide } from "./collision";
-import { WalkKeys } from "./fpvMotion";
+import { glide, RUN_SPEED, WALK_SPEED, WalkKeys } from "./fpvMotion";
 import { FPV_BOUNDS, FPV_START } from "./officeLayout";
 
 // ── Ichki "yurib kuzatish" (birinchi shaxs) + QATTIQ to'qnashuv ──
@@ -15,7 +15,6 @@ import { FPV_BOUNDS, FPV_START } from "./officeLayout";
 const BOUND_X = FPV_BOUNDS.x;
 const BOUND_Z = FPV_BOUNDS.z;
 const EYE = 1.65;
-const SPEED = 4.2;
 const RAD = 0.4;
 
 export default function FirstPersonView() {
@@ -56,10 +55,11 @@ export default function FirstPersonView() {
   const dir = useRef(new THREE.Vector3());
   const right = useRef(new THREE.Vector3());
   const move = useRef(new THREE.Vector3());
+  const vel = useRef({ x: 0, z: 0 }); // joriy tezlik (m/s)
 
   useFrame(({ camera }, delta) => {
     const { fwd, side } = keys.current.axes();
-    const step = SPEED * Math.min(delta, 0.05);
+    const dt = Math.min(delta, 0.05);
     camera.getWorldDirection(dir.current);
     dir.current.y = 0;
     dir.current.normalize();
@@ -68,10 +68,16 @@ export default function FirstPersonView() {
     move.current.set(0, 0, 0);
     move.current.addScaledVector(dir.current, fwd).addScaledVector(right.current, side);
 
-    if (move.current.lengthSq() > 1e-6) {
-      move.current.y = 0;
-      move.current.normalize().multiplyScalar(step);
-      const res = slide(camera.position.x, camera.position.z, move.current.x, move.current.z, RAD);
+    if (move.current.lengthSq() > 1e-6) move.current.normalize().multiplyScalar(keys.current.running ? RUN_SPEED : WALK_SPEED);
+    const v = vel.current;
+    v.x = glide(v.x, move.current.x, dt);
+    v.z = glide(v.z, move.current.z, dt);
+
+    if (v.x !== 0 || v.z !== 0) {
+      const res = slide(camera.position.x, camera.position.z, v.x * dt, v.z * dt, RAD);
+      // Devorga tiralganda o'sha o'qdagi tezlik yo'qoladi (burilganda "otilib" ketmasin)
+      if (res.x === camera.position.x) v.x = 0;
+      if (res.z === camera.position.z) v.z = 0;
       camera.position.x = THREE.MathUtils.clamp(res.x, -BOUND_X, BOUND_X);
       camera.position.z = THREE.MathUtils.clamp(res.z, -BOUND_Z, BOUND_Z);
     }
