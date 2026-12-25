@@ -41,7 +41,7 @@ import { COMMAND_TYPING_S, helperSlot, sitPose } from "../webview-ui/src/scene/p
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
 import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, perimeterOpenCoord, perimeterSide, WALL_HUNG, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, furnitureShadeRects, SHADE_BASE, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
-import { translate } from "../webview-ui/src/i18n.js";
+import { KEYS, LANGS, translate } from "../webview-ui/src/i18n.js";
 import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "../webview-ui/src/scene/architecture.js";
 import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layoutMigrate.js";
 import { declutterLabels, LABEL_DIST, LABEL_ZOOM, labelVisible, needsAttention } from "../webview-ui/src/scene/labelVisibility.js";
@@ -2006,7 +2006,7 @@ test("layout migratsiyasi: to'qnashgan buyum yaqin bo'sh joyga suriladi, qolganl
   assert.deepEqual(r2.items, r1.items, "har gal bir xil natija");
 });
 
-test("xona belgilari: har xonada bitta, eshik teshigi ustida emas, yo'lak tomonda; nomi 8 tilda", () => {
+test("xona belgilari: har xonada bitta, eshik teshigi ustida emas, yo'lak tomonda; nomi har tilda", () => {
   const signs = signPlacements();
   assert.equal(signs.length, LAYOUT_ROOMS.length);
   for (const sg of signs) {
@@ -2879,10 +2879,23 @@ testAsync("katta transcript bo'laklab o'qiladi: darrov qaytadi, boshqa agent jon
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("host i18n: 8 til, o'rniga qo'yish, VS Code locale xaritasi, placeholder'lar har tilda bir xil", () => {
+test("webview i18n: har kalit har tilda bor, {o'rinlar} inglizchadagi bilan bir xil", () => {
+  assert.deepEqual(LANGS.map((l) => l.key).sort(), [...HOST_LANGS].sort(), "panel va host tillari bir xil");
+  const slots = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(",");
+  for (const key of KEYS) {
+    const want = slots(translate("en", key));
+    for (const { key: l } of LANGS) {
+      assert.ok(translate(l, key).trim(), `${key}/${l}: bo'sh`);
+      assert.equal(slots(translate(l, key)), want, `${key}/${l}`);
+    }
+  }
+});
+
+test("host i18n: 9 til, o'rniga qo'yish, VS Code locale xaritasi, placeholder'lar har tilda bir xil", () => {
   assert.equal(ht("en", "notify.stuck", { min: 3 }), "has been waiting for permission for 3 min 🙋");
   assert.equal(ht("uz", "budget.over", { spent: "$2.00", limit: "$1.00" }), "💸 Byudjetdan oshdi: ~$2.00 / $1.00 (faqat ogohlantirish)");
   assert.equal(langFromLocale("zh-cn"), "zh");
+  assert.equal(langFromLocale("pt-br"), "pt");
   assert.equal(langFromLocale("en-us"), "en");
   assert.equal(langFromLocale("ru"), "ru");
   assert.equal(langFromLocale("de"), "en", "qo'llanmaydigan til → ingliz");

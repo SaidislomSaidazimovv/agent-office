@@ -383,6 +383,7 @@ const dict = {
 } satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof dict;
+export const KEYS = Object.keys(dict) as Key[];
 
 interface LangState {
   lang: Lang;
