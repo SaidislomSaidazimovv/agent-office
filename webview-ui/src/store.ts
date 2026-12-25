@@ -50,6 +50,8 @@ export interface AgentView {
    *  tozalanadi. O'lchangan flag — hech narsa o'ylab topilmaydi. */
   background: boolean;
   toolLabel?: string;
+  /** Ishlayotgan (oxirgi boshlangan) tool nomi — personaj pozasi uchun. */
+  toolName?: string;
   activeToolCount: number;
   /** Faol sub-agentlar — har biri alohida personaj + daraxt tuguni. */
   subagents: SubagentView[];
@@ -356,7 +358,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
           awaitingInput,
           ...touchActive(a, active, Date.now()),
           // Yangi navbat boshlandi → ruxsat kutish (va "tiqilib qolgan" holati) tugadi.
-          ...(active ? { stuck: false } : { activeToolCount: 0, subagents: [], toolLabel: undefined, permission: false, stuck: false, background: false }),
+          ...(active ? { stuck: false } : { activeToolCount: 0, subagents: [], toolLabel: undefined, toolName: undefined, permission: false, stuck: false, background: false }),
         }),
       },
     }));
@@ -375,6 +377,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
           activeToolCount: a.activeToolCount + 1,
           toolCalls: a.toolCalls + 1,
           toolLabel: label,
+          toolName,
           toolHistory: [{ label, at: Date.now() }, ...a.toolHistory].slice(0, MAX_TOOL_HISTORY),
           toolCats: { ...a.toolCats, [toolCat(label)]: (a.toolCats[toolCat(label)] ?? 0) + 1 },
           reading: toolName ? get().readingTools.has(toolName) : false,
@@ -468,7 +471,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
       agents: {
         ...s.agents,
         // Barcha tool tugasa — yorliqni ham tozalaymiz (eski "Edit x.ts" osilib qolmasin).
-        [id]: recompute({ ...a, activeToolCount: count, ...(count === 0 ? { toolLabel: undefined, reading: false } : {}) }),
+        [id]: recompute({ ...a, activeToolCount: count, ...(count === 0 ? { toolLabel: undefined, toolName: undefined, reading: false } : {}) }),
       },
     }));
   },
@@ -479,7 +482,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
     set((s) => ({
       agents: {
         ...s.agents,
-        [id]: recompute({ ...a, activeToolCount: 0, subagents: [], toolLabel: undefined, background: false }),
+        [id]: recompute({ ...a, activeToolCount: 0, subagents: [], toolLabel: undefined, toolName: undefined, background: false }),
       },
     }));
   },

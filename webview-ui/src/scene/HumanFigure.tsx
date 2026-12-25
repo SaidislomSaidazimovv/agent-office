@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useSettings } from "../settings";
 import type { AgentStatus } from "../store";
+import { type Activity, activityOf, holdActivity } from "./activity";
 import { BONE_INDEX, type BoneName, buildBones, humanGeometry, skinKeyOf } from "./humanRig";
+import { sitPose } from "./poses";
 import type { CharSkin } from "./roles";
 import { STATUS_COLOR } from "./roles";
 import { basicMat } from "./resources";
@@ -24,6 +26,10 @@ interface Props {
   detail?: "high" | "low";
   getState?: () => { sit: boolean; moving: boolean; speed?: number };
   energy?: number;
+  /** Nima qilyapti (tool bo'yicha poza). Berilmasa — statusdan. */
+  activity?: Activity;
+  /** O'zgarsa ish qaytadan boshlangan hisoblanadi (masalan yangi buyruq). */
+  activityKey?: number;
   /** Bo'sh (idle) o'tirgandagi poza: 0 — qo'llar tizzada (standart), 1 — suyanib,
    *  qo'llar tayanchda, 2 — qo'lidagi telefonga qaraydi, 3 — oyoqlar oldinga uzatilib,
    *  to'piqda chalishtirilgan.
@@ -39,7 +45,8 @@ function damp(c: number, t: number, l: number, dt: number): number {
   return THREE.MathUtils.lerp(c, t, 1 - Math.exp(-l * dt));
 }
 
-export default function HumanFigure({ skin: s, status, pose = "sit", moving = false, detail = "high", getState, energy = 1, idleStyle = 0 }: Props) {
+export default function HumanFigure({ skin: s, status, pose = "sit", moving = false, detail = "high", getState, energy = 1, activity, activityKey = 0, idleStyle = 0 }: Props) {
+  const wanted = activity ?? activityOf({ status });
   const en = Math.max(0.5, Math.min(1.6, energy));
   const rootRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
@@ -70,6 +77,8 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
   const blinkCd = useRef(2 + Math.random() * 4);
   const glanceCd = useRef(3 + Math.random() * 5);
   const headYaw = useRef(0);
+  /** Joriy ish qancha davom etyapti (poza boshlanishi — terish — shundan). */
+  const work = useRef({ act: wanted, key: activityKey, age: 0 });
   const autoStyle = useRef(Math.floor(Math.random() * IDLE_STYLES));
   const autoCd = useRef(40 + Math.random() * 80);
 
@@ -81,8 +90,15 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
     const tt = t.current;
     const st = getState ? getState() : { sit: pose === "sit", moving };
     const sit = st.sit;
-    const working = sit && (status === "working" || status === "collab");
-    const thinking = sit && status === "thinking";
+    const wk = work.current;
+    const act = holdActivity(wk.act, wanted, wk.age);
+    if (wk.act !== act || (act === wanted && wk.key !== activityKey)) { wk.act = act; wk.key = activityKey; wk.age = 0; }
+    else wk.age += dt;
+    // Stoldagi ish pozasi (bo'sh o'tirish — quyida, idleStyle bo'yicha). E'tibor
+    // so'raydigan holatlar (ruxsat, xato) tik turgan agentda ham ko'rinadi.
+    const alert = act === "ask" || act === "blocked";
+    const desk = (sit && act !== "idle") || (alert && !sit && !st.moving) ? sitPose(act, tt, wk.age, rm) : null;
+    const working = act === "write" || act === "work";
     const walk = !sit && st.moving;
     const idleNow = sit && status === "idle";
     if (idleStyle === "auto" && idleNow && !rm) {
@@ -138,28 +154,25 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
 
     let lean = 0.03;
     if (stretching) lean = -0.22;
-    else if (working) lean = 0.2 + Math.sin(tt * 9) * 0.012;
-    else if (thinking) lean = -0.04;
+    else if (desk) lean = desk.lean;
     else if (walk) lean = 0.11;
     else if (idleSit === 1) lean = -0.14;
     else if (idleSit === 2) lean = 0.1;
     else if (idleSit === 3) lean = -0.06;
-    const breathe = 1 + Math.sin(tt * (walk ? 5 : working ? 3.5 : 1.9)) * (walk ? 0.01 : 0.016) * (1 + 0.3 * Math.sin(tt * 0.29));
+    const breathe = 1 + Math.sin(tt * (walk ? 5 : desk && working ? 3.5 : 1.9)) * (walk ? 0.01 : 0.016) * (1 + 0.3 * Math.sin(tt * 0.29));
     const spine = bone("spine");
     // lean/nod: musbat = OLDINGA (−z). rotation.x musbat esa yuqori uchini +z ga
     // (orqaga) og'diradi — shuning uchun ishora teskari (avvalgi voxel personajda
     // ham shunday xato bo'lgan: "yozyapti" orqaga suyanar, "pastga qarash" tepaga edi).
     spine.rotation.x = damp(spine.rotation.x, -lean, 7, dt);
     spine.scale.y = damp(spine.scale.y, breathe, 6, dt);
-    spine.rotation.y = damp(spine.rotation.y, -gait * 0.18 * wb, 8, dt);
+    spine.rotation.y = damp(spine.rotation.y, -gait * 0.18 * wb + (desk?.spineYaw ?? 0), 8, dt);
 
     let nod = 0, tilt = 0;
     if (stretching) nod = -0.3;
-    else if (thinking) { tilt = 0.2; nod = -0.06; }
-    else if (working) nod = 0.2 + Math.sin(tt * 4.5) * 0.03;
-    else if (status === "review") nod = 0.14;
+    else if (desk) { tilt = desk.tilt; nod = desk.nod; }
     else if (idleSit === 2) nod = 0.42; // telefonga qaraydi
-    if (!working && idleSit !== 2 && !rm) {
+    if ((desk?.glance ?? true) && idleSit !== 2 && !rm) {
       glanceCd.current -= dt;
       if (glanceCd.current <= 0) {
         headYaw.current = (Math.random() - 0.5) * 0.7 * (0.7 + 0.3 * en);
@@ -169,7 +182,7 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
     const head = bone("head");
     head.rotation.x = damp(head.rotation.x, -(nod + Math.sin(tt * 1.6) * 0.02 + Math.sin(tt * 0.37) * 0.015), 7, dt);
     head.rotation.z = damp(head.rotation.z, tilt, 6, dt);
-    head.rotation.y = damp(head.rotation.y, headYaw.current + Math.sin(tt * 0.5) * 0.03, 5, dt);
+    head.rotation.y = damp(head.rotation.y, headYaw.current + (desk?.yaw ?? 0) + Math.sin(tt * 0.5) * 0.03, 5, dt);
 
     if (rm) blinkLeft.current = 0;
     else if (blinkLeft.current <= 0) {
@@ -185,18 +198,9 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
     // 0 — oddiy pozalar (yozish, yurish...).
     let shZL = 0, shZR = 0, shYL = 0, shYR = 0;
     if (stretching) { shTL = -2.6; shTR = -2.7; elTL = 0.15; elTR = 0.15; }
-    else if (sit && thinking) {
-      // O'ng kaft iyakda (burchaklar suyaklar ustida sonli qidiruv bilan topilgan),
-      // chap qo'l ko'krak oldidan o'tib, o'ng tirsakni tutib turadi.
-      shTR = 1.8 + Math.sin(tt * 1.4) * 0.03; shYR = 0.35; shZR = -0.7; elTR = 1.95;
-      shTL = 1.15; shYL = -0.9; shZL = 0.7; elTL = 1.6;
-    }
-    else if (sit) {
-      const tapL = working ? Math.max(0, Math.sin(tt * 11)) * 0.25 : 0;
-      const tapR = working ? Math.max(0, Math.sin(tt * 11 + 1.6)) * 0.25 : 0;
-      shTL = working ? 0.95 + tapL : 0.5; shTR = working ? 0.95 + tapR : 0.5;
-      elTL = working ? 0.7 + tapL : 0.22; elTR = working ? 0.7 + tapR : 0.22;
-    } else { shTL = -armSwing; shTR = armSwing; elTL = 0.2 + Math.abs(armSwing) * 0.4; elTR = elTL; }
+    else if (desk) { [shTL, shYL, shZL, elTL] = desk.L; [shTR, shYR, shZR, elTR] = desk.R; }
+    else if (sit) { shTL = shTR = 0.5; elTL = elTR = 0.22; }
+    else { shTL = -armSwing; shTR = armSwing; elTL = 0.2 + Math.abs(armSwing) * 0.4; elTR = elTL; }
     if (idleSit === 1) { shTL = shTR = 0.25; elTL = elTR = 1.3; shZL = -0.14; shZR = 0.14; } // tayanchlarda
     else if (idleSit === 2) { shTL = shTR = 0.6; elTL = elTR = 1.55; shZL = 0.22; shZR = -0.22; } // telefon
     else if (idleSit === 3) { shTL = 0.45; shTR = 0.45; elTL = 0.55; elTR = 0.55; shZL = 0.16; shZR = -0.16; } // qo'llar sonda
@@ -210,7 +214,7 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
     bone("elbowR").rotation.x = damp(bone("elbowR").rotation.x, elTR, 10, dt);
 
     if (rootRef.current) {
-      const sway = status === "blocked" ? Math.sin(tt * 20) * 0.02 : walk ? gaitC * 0.028 * wb : Math.sin(tt * 0.7) * 0.01;
+      const sway = walk ? gaitC * 0.028 * wb : Math.sin(tt * 0.7) * 0.01;
       rootRef.current.rotation.z = damp(rootRef.current.rotation.z, sway, walk ? 9 : 5, dt);
     }
   });
