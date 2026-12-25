@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **A soft glow at night.** On the High quality setting the neon sign, lamps
   and screens glow softly after dark. Medium and Low, and the daytime office,
   look exactly as before.
+- **Mouse sensitivity for the inside view**, in Settings under Motion.
 
 ### Changed
 
@@ -32,6 +33,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   They raise a hand when they need a permission or an answer, hold their head
   when something failed, and look at their helpers while waiting for them
   (before, they kept typing). It all comes from the tool that is really running.
+- **Walking inside feels calmer.** You walk at a natural pace and start and stop
+  softly; hold Shift for the old speed. Wide panels no longer stretch the edges
+  of the view, a small dot marks its centre, and going inside again starts
+  where you left off.
 
 ### Fixed
 
@@ -43,6 +48,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Hats and headphones fit.** Hair no longer pokes through caps and beanies, a
   beanie no longer covers the eyes, caps have their visor at the front, and
   headphones sit over an afro instead of disappearing in it.
+- **Inside view: keys and clicks do one thing at a time.** The left and right
+  arrows no longer switch to another agent's terminal while you walk, you no
+  longer keep walking after leaving the window, typing in a search box no longer
+  moves you, and clicking a panel no longer captures the mouse.
 - **Typing hands rest on the keyboard** instead of sinking into the desk.
 - **Furniture that stood backwards now faces the right way.** The reception
   desk shows its front to the office, the lounge sofa faces its coffee table,

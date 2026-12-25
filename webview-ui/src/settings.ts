@@ -57,6 +57,8 @@ export interface SettingsValues {
   social: boolean;
   /** Yuqori panel + inspektorda xarajat (Hud). Analitika panelida baribir ko'rinadi. */
   showCost: boolean;
+  /** Ichkarida (FPV) sichqoncha sezgirligi, 1 = standart (FirstPersonView). */
+  lookSpeed: number;
   /** Kamera tanlangan agentni kuzatadi (App.tsx). */
   followSelected: boolean;
   /** Fokus rejimi: tanlangan agentdan boshqa hamma joy qorayadi (App.tsx). */
@@ -71,6 +73,9 @@ export type BoolSetting = {
   [K in keyof SettingsValues]: SettingsValues[K] extends boolean ? K : never;
 }[keyof SettingsValues];
 
+/** Sezgirlik chegaralari (slayder ham shundan). */
+export const LOOK_SPEED = { min: 0.3, max: 2, step: 0.1 } as const;
+
 const DEFAULTS: SettingsValues = {
   budgetUsd: 0,
   reducedMotion: prefersReducedMotion(),
@@ -80,6 +85,7 @@ const DEFAULTS: SettingsValues = {
   wander: true,
   social: true,
   showCost: true,
+  lookSpeed: 1,
   followSelected: false,
   focusMode: false,
   textMode: false,
@@ -89,6 +95,7 @@ const DEFAULTS: SettingsValues = {
 interface SettingsState extends SettingsValues {
   setBudget(v: number): void;
   setQuality(q: Quality): void;
+  setLookSpeed(v: number): void;
   toggle(key: BoolSetting): void;
   setTourDone(v: boolean): void;
   reset(): void;
@@ -101,6 +108,7 @@ export const useSettings = create<SettingsState>()(
       // Manfiy / NaN kiritilsa → 0 (o'chiq). Saqlangan qiymat hech qachon yaroqsiz bo'lmaydi.
       setBudget: (v) => set({ budgetUsd: Number.isFinite(v) && v > 0 ? v : 0 }),
       setQuality: (quality) => set({ quality }),
+      setLookSpeed: (v) => set({ lookSpeed: Number.isFinite(v) ? Math.min(LOOK_SPEED.max, Math.max(LOOK_SPEED.min, v)) : 1 }),
       toggle: (key) => set((s) => ({ [key]: !s[key] }) as Pick<SettingsValues, BoolSetting>),
       setTourDone: (tourDone) => set({ tourDone }),
       // "Standart" qo'llanmani QAYTA ochmaydi (bezovta qilmaslik uchun) — uni

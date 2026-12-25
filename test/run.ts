@@ -35,6 +35,7 @@ import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { type Activity, activityOf, holdActivity, POSE_HOLD_S, toolKind } from "../webview-ui/src/scene/activity.js";
+import { entrySpot, fovFor, glide, hudKey, RUN_SPEED, WALK_SPEED, WalkKeys } from "../webview-ui/src/scene/fpvMotion.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { COMMAND_TYPING_S, helperSlot, sitPose } from "../webview-ui/src/scene/poses.js";
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
@@ -2248,6 +2249,62 @@ test("yorliq tartiblash: ustma-ust tushganda yaqini qoladi; ustuvor doim; tegmay
   // Barqaror tartib: bir xil kirish — bir xil natija
   const inp = [box(10, 50, 50, 3), box(11, 60, 52, 3), box(12, 300, 50, 1)];
   assert.deepEqual([...declutterLabels(inp)], [...declutterLabels([...inp].reverse())]);
+});
+
+test("fpv (S9-7): strelka FPV'da agent tanlamaydi; fokus yo'qolsa to'xtaydi; matn yozganda yurmaydi", () => {
+  const iso = { typing: false, mode: "iso", selected: true } as const;
+  assert.equal(hudKey("ArrowLeft", iso), "prev");
+  assert.equal(hudKey("ArrowRight", iso), "next");
+  for (const k of ["ArrowLeft", "ArrowRight"]) assert.equal(hudKey(k, { ...iso, mode: "fpv" }), null, `FPV ${k}: terminal almashmaydi`);
+  assert.equal(hudKey("Escape", { ...iso, mode: "fpv" }), "deselect");
+  assert.equal(hudKey("Escape", { ...iso, selected: false }), null);
+  assert.equal(hudKey("ArrowLeft", { ...iso, typing: true }), null);
+
+  const k = new WalkKeys();
+  k.down({ code: "KeyW" }); k.down({ code: "ArrowRight" });
+  assert.deepEqual(k.axes(), { fwd: 1, side: 1 });
+  k.down({ code: "KeyS" });
+  assert.equal(k.axes().fwd, 0, "qarama-qarshi tugmalar bir-birini yo'q qiladi");
+  k.clear();
+  assert.deepEqual(k.axes(), { fwd: 0, side: 0 }, "blur → to'xtaydi (keyup kelmagan bo'lsa ham)");
+  for (const target of [{ tagName: "INPUT" }, { tagName: "TEXTAREA" }, { tagName: "DIV", isContentEditable: true }]) k.down({ code: "KeyW", target });
+  k.down({ code: "KeyS", ctrlKey: true });
+  assert.deepEqual(k.axes(), { fwd: 0, side: 0 }, "matn va Ctrl+S yurgizmaydi");
+  // Sahnada W bosib, qo'yib yuborish matn maydonida bo'lsa ham to'xtaydi
+  k.down({ code: "KeyW", target: { tagName: "DIV" } });
+  k.up({ code: "KeyW", target: { tagName: "INPUT" } });
+  assert.equal(k.axes().fwd, 0);
+});
+
+test("fpv (S9-7): yumshoq tezlik — kadr chastotasiga bog'liq emas, to'liq to'xtaydi; Shift — tez", () => {
+  const run = (fps: number, secs: number, from: number, to: number) => { let v = from; for (let i = 0; i < Math.round(fps * secs); i++) v = glide(v, to, 1 / fps); return v; };
+  for (const secs of [0.1, 0.3]) assert.ok(Math.abs(run(30, secs, 0, WALK_SPEED) - run(120, secs, 0, WALK_SPEED)) < 0.03, "30 va 120 fps bir xil");
+  assert.ok(run(60, 0.05, 0, WALK_SPEED) < WALK_SPEED * 0.6, "birdan to'liq tezlikka chiqmaydi");
+  assert.equal(run(60, 0.5, 0, WALK_SPEED), WALK_SPEED, "yarim soniyada to'liq tezlik");
+  assert.equal(run(60, 0.6, RUN_SPEED, 0), 0, "to'liq to'xtaydi (sudralib yurmaydi)");
+  const k = new WalkKeys();
+  assert.equal(k.running, false);
+  k.down({ code: "ShiftLeft" }); assert.equal(k.running, true);
+  k.up({ code: "ShiftLeft" }); assert.equal(k.running, false);
+});
+
+test("fpv (S9-7): ko'rish burchagi keng ekranda torayadi; sezgirlik chegarada va eski sozlamani buzmaydi", () => {
+  const horiz = (a: number) => (2 * Math.atan(Math.tan((fovFor(a) * Math.PI) / 360) * a) * 180) / Math.PI;
+  for (const a of [0.5, 1, 1.4, 16 / 9, 21 / 9, 32 / 9]) assert.ok(horiz(a) < 90.01 && fovFor(a) <= 72, `nisbat ${a}: ${horiz(a).toFixed(1)}°`);
+  assert.equal(fovFor(1), 72, "tor panel — avvalgidek");
+  assert.equal(fovFor(NaN), 72);
+  const s = useSettings.getState();
+  assert.equal(s.lookSpeed, 1, "standart — hozirgi sezgirlik");
+  s.setLookSpeed(99); assert.equal(useSettings.getState().lookSpeed, 2);
+  s.setLookSpeed(0); assert.equal(useSettings.getState().lookSpeed, 0.3);
+  s.setLookSpeed(NaN); assert.equal(useSettings.getState().lookSpeed, 1);
+});
+
+test("fpv (S9-7): qayta kirganda oxirgi joydan; joy band bo'lsa — standart joydan", () => {
+  const last = { x: 3, z: 2, q: [0, 0, 0, 1] as [number, number, number, number] }, home = { ...last, x: FPV_START.x, z: FPV_START.z };
+  assert.equal(entrySpot(null, home, () => true), home, "birinchi kirish");
+  assert.equal(entrySpot(last, home, () => true), last);
+  assert.equal(entrySpot(last, home, (x) => x !== 3), home, "ustiga mebel tushgan");
 });
 
 test("activity (S9-6): poza faqat haqiqiy tool/statusdan; notanish tool — umumiy", () => {

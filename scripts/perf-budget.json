@@ -22,32 +22,32 @@
     "empty_day": {
       "callsSteady": 113,
       "callsMax": 113,
-      "meshes": 2282,
-      "materials": 554
+      "meshes": 2307,
+      "materials": 550
     },
     "agents8_day": {
-      "callsSteady": 171,
-      "callsMax": 171,
-      "meshes": 2355,
-      "materials": 585
+      "callsSteady": 170,
+      "callsMax": 170,
+      "meshes": 2379,
+      "materials": 580
     },
     "agents8_night": {
-      "callsSteady": 180,
-      "callsMax": 180,
-      "meshes": 2358,
-      "materials": 587
+      "callsSteady": 179,
+      "callsMax": 179,
+      "meshes": 2382,
+      "materials": 582
     },
     "agents24_day": {
-      "callsSteady": 282,
-      "callsMax": 325,
-      "meshes": 2495,
-      "materials": 599
+      "callsSteady": 281,
+      "callsMax": 281,
+      "meshes": 2519,
+      "materials": 594
     },
     "agents8_fpv": {
-      "callsSteady": 91,
-      "callsMax": 91,
-      "meshes": 2484,
-      "materials": 627
+      "callsSteady": 83,
+      "callsMax": 83,
+      "meshes": 2508,
+      "materials": 622
     }
   },
   "baselineMeasuredAt": "2026-12-25",

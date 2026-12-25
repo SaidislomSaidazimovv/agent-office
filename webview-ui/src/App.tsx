@@ -372,6 +372,7 @@ export default function App() {
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <Canvas
+        data-scene="" // FirstPersonView sichqonchani faqat shu ichidagi canvas bosilganda qulflaydi
         // "percentage" = PCFShadowMap. `shadows` (true) R3F'da PCFSoftShadowMap
         // beradi — three 0.185 uni eskirgan deb PCF'ga almashtiradi va har
         // Canvas qayta konfiguratsiyasida (App re-render) tur farqi tufayli

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { hudKey, isTyping } from "../scene/fpvMotion";
 import { needsAttention } from "../scene/labelVisibility";
 import { type BudgetLevel, budgetState } from "../budget";
 import { shortModel } from "../format";
@@ -195,13 +196,12 @@ export default function Hud() {
   // Matn kiritish (input/textarea)da ishlamaydi.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (e.key === "Escape" && selectedId != null) { select(null); return; }
-      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && order.length > 0) {
+      const act = hudKey(e.key, { typing: isTyping(e.target), mode: cameraMode, selected: selectedId != null });
+      if (act === "deselect") { select(null); return; }
+      if (act && order.length > 0) {
         e.preventDefault();
         const idx = selectedId == null ? -1 : order.indexOf(selectedId);
-        const dir = e.key === "ArrowRight" ? 1 : -1;
+        const dir = act === "next" ? 1 : -1;
         const next = order[(idx + dir + order.length) % order.length];
         select(next);
         send({ type: "focusAgent", id: next });
@@ -209,7 +209,7 @@ export default function Hud() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [order, selectedId, select]);
+  }, [order, selectedId, select, cameraMode]);
   // Nomni saqlash: darhol ko'rinadi (store) + ekstension diskka yozadi (sessiya ID bo'yicha).
   const commitRename = () => {
     if (!sel) return;
@@ -478,6 +478,11 @@ export default function Hud() {
 
       {/* ── Layout editor paneli ── */}
       {!textMode && editMode && cameraMode === "iso" && <LayoutEditor />}
+
+      {/* Ichkarida: ekran markazidagi nuqta — qayerga qarayotgani (va nima bosilishi) */}
+      {!textMode && cameraMode === "fpv" && (
+        <div aria-hidden style={{ position: "absolute", top: "50%", left: "50%", width: 5, height: 5, margin: "-2.5px 0 0 -2.5px", borderRadius: "50%", background: "rgba(255,255,255,0.85)", boxShadow: "0 0 0 1px rgba(0,0,0,0.45)", pointerEvents: "none" }} />
+      )}
 
       {/* Kamera maslahati (rejimga qarab) */}
       {!textMode && (
