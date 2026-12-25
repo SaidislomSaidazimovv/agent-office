@@ -69,6 +69,7 @@ const dict = {
   "settings.wander": { uz: "Bo'sh vaqtda sayr", ru: "Прогулки в простое", en: "Idle wandering", tr: "Boştayken gezinme", ja: "待機中の歩き回り", zh: "空闲时走动", ko: "유휴 시 배회", fr: "Déambulation en veille" },
   "settings.social": { uz: "Uchrashuvlar", ru: "Встречи", en: "Meetings", tr: "Toplantılar", ja: "ミーティング", zh: "会面", ko: "미팅", fr: "Réunions" },
   "settings.socialHint": { uz: "Sayr o'chiq bo'lsa ta'sir qilmaydi.", ru: "Не действует, если прогулки выключены.", en: "No effect while wandering is off.", tr: "Gezinme kapalıyken etkisizdir.", ja: "歩き回りがオフの間は無効です。", zh: "走动关闭时无效。", ko: "배회가 꺼져 있으면 적용되지 않습니다.", fr: "Sans effet si la déambulation est désactivée." },
+  "settings.lookSpeed": { uz: "Sichqoncha sezgirligi (ichkarida)", ru: "Чувствительность мыши (внутри)", en: "Mouse sensitivity (inside)", tr: "Fare hassasiyeti (içeride)", ja: "マウス感度（内部視点）", zh: "鼠标灵敏度（室内视角）", ko: "마우스 감도 (내부 시점)", fr: "Sensibilité de la souris (intérieur)" },
   "settings.follow": { uz: "Kamera tanlanganni kuzatadi", ru: "Камера следит за выбранным", en: "Camera follows selection", tr: "Kamera seçileni takip eder", ja: "カメラが選択対象を追従", zh: "相机跟随所选对象", ko: "카메라가 선택 대상을 따라감", fr: "La caméra suit la sélection" },
   "settings.focus": { uz: "Fokus rejimi", ru: "Режим фокуса", en: "Focus mode", tr: "Odak modu", ja: "フォーカスモード", zh: "聚焦模式", ko: "포커스 모드", fr: "Mode focus" },
   "settings.textMode": { uz: "Matn rejimi", ru: "Текстовый режим", en: "Text mode", tr: "Metin modu", ja: "テキストモード", zh: "文本模式", ko: "텍스트 모드", fr: "Mode texte" },

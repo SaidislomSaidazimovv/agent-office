@@ -35,7 +35,7 @@ import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { type Activity, activityOf, holdActivity, POSE_HOLD_S, toolKind } from "../webview-ui/src/scene/activity.js";
-import { glide, hudKey, RUN_SPEED, WALK_SPEED, WalkKeys } from "../webview-ui/src/scene/fpvMotion.js";
+import { fovFor, glide, hudKey, RUN_SPEED, WALK_SPEED, WalkKeys } from "../webview-ui/src/scene/fpvMotion.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { COMMAND_TYPING_S, helperSlot, sitPose } from "../webview-ui/src/scene/poses.js";
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
@@ -2286,6 +2286,18 @@ test("fpv (S9-7): yumshoq tezlik — kadr chastotasiga bog'liq emas, to'liq to'x
   assert.equal(k.running, false);
   k.down({ code: "ShiftLeft" }); assert.equal(k.running, true);
   k.up({ code: "ShiftLeft" }); assert.equal(k.running, false);
+});
+
+test("fpv (S9-7): ko'rish burchagi keng ekranda torayadi; sezgirlik chegarada va eski sozlamani buzmaydi", () => {
+  const horiz = (a: number) => (2 * Math.atan(Math.tan((fovFor(a) * Math.PI) / 360) * a) * 180) / Math.PI;
+  for (const a of [0.5, 1, 1.4, 16 / 9, 21 / 9, 32 / 9]) assert.ok(horiz(a) < 90.01 && fovFor(a) <= 72, `nisbat ${a}: ${horiz(a).toFixed(1)}°`);
+  assert.equal(fovFor(1), 72, "tor panel — avvalgidek");
+  assert.equal(fovFor(NaN), 72);
+  const s = useSettings.getState();
+  assert.equal(s.lookSpeed, 1, "standart — hozirgi sezgirlik");
+  s.setLookSpeed(99); assert.equal(useSettings.getState().lookSpeed, 2);
+  s.setLookSpeed(0); assert.equal(useSettings.getState().lookSpeed, 0.3);
+  s.setLookSpeed(NaN); assert.equal(useSettings.getState().lookSpeed, 1);
 });
 
 test("activity (S9-6): poza faqat haqiqiy tool/statusdan; notanish tool — umumiy", () => {

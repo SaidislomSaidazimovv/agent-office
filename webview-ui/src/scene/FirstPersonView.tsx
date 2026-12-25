@@ -1,10 +1,11 @@
 import { PerspectiveCamera, PointerLockControls } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { useSettings } from "../settings";
 import { useOffice } from "../store";
 import { slide } from "./collision";
-import { glide, RUN_SPEED, WALK_SPEED, WalkKeys } from "./fpvMotion";
+import { fovFor, glide, RUN_SPEED, WALK_SPEED, WalkKeys } from "./fpvMotion";
 import { FPV_BOUNDS, FPV_START } from "./officeLayout";
 
 // ── Ichki "yurib kuzatish" (birinchi shaxs) + QATTIQ to'qnashuv ──
@@ -20,6 +21,8 @@ const RAD = 0.4;
 export default function FirstPersonView() {
   const keys = useRef(new WalkKeys());
   const setCameraMode = useOffice((s) => s.setCameraMode);
+  const lookSpeed = useSettings((s) => s.lookSpeed);
+  const fov = useThree((s) => fovFor(s.size.width / s.size.height));
   useEffect(() => {
     const k = keys.current;
     const down = (e: KeyboardEvent) => k.down(e);
@@ -86,10 +89,10 @@ export default function FirstPersonView() {
 
   return (
     <>
-      <PerspectiveCamera makeDefault fov={72} position={[FPV_START.x, EYE, FPV_START.z]} rotation={[-0.22, 0, 0]} near={0.1} far={200} />
+      <PerspectiveCamera makeDefault fov={fov} position={[FPV_START.x, EYE, FPV_START.z]} rotation={[-0.22, 0, 0]} near={0.1} far={200} />
       {/* Faqat SAHNAGA bosilganda qulflanadi: usiz butun hujjatdagi bosish (sozlamalar,
           qidiruv tugmasi) ham sichqonchani qulflab qo'yardi */}
-      <PointerLockControls selector="[data-scene] canvas" />
+      <PointerLockControls selector="[data-scene] canvas" pointerSpeed={lookSpeed} />
     </>
   );
 }

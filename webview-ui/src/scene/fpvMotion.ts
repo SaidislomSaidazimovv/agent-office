@@ -29,6 +29,13 @@ export function glide(v: number, target: number, dt: number): number {
   return Math.abs(n - target) < 0.02 ? target : n;
 }
 
+/** Vertikal ko'rish burchagi (°): gorizontal ~90° dan oshmaydi — keng ekranda chetlar
+ *  cho'zilib ketmaydi. Tor panelda avvalgi 72° qoladi. */
+export function fovFor(aspect: number): number {
+  if (!(aspect > 0)) return 72;
+  return Math.min(72, (2 * Math.atan(1 / aspect) * 180) / Math.PI);
+}
+
 interface KeyLike { code: string; target?: unknown; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
 
 /** Bosib turilgan yurish tugmalari. */

@@ -4,7 +4,7 @@ import { THEMES, useLayout } from "../layoutStore";
 import { unlockAudio } from "../notificationSound";
 import { useDaylight } from "../scene/daylight";
 import { useAutoTier } from "../qualityAuto";
-import { type BoolSetting, type QualityTier, useSettings } from "../settings";
+import { type BoolSetting, LOOK_SPEED, type QualityTier, useSettings } from "../settings";
 import { useOffice } from "../store";
 import { send } from "../transport";
 
@@ -162,6 +162,20 @@ export default function SettingsPanel() {
           {flag("social", "settings.social", "💬", "settings.socialHint")}
           {flag("followSelected", "settings.follow", "🎥")}
           {flag("focusMode", "settings.focus", "🔦", "settings.focusHint")}
+          <label htmlFor="ao-look" style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, padding: "8px 10px 2px", marginTop: 4 }}>
+            <span>🖱 {t("settings.lookSpeed")}</span>
+            <span style={{ opacity: 0.6, fontVariantNumeric: "tabular-nums" }}>{cfg.lookSpeed.toFixed(1)}×</span>
+          </label>
+          <input
+            id="ao-look"
+            type="range"
+            min={LOOK_SPEED.min}
+            max={LOOK_SPEED.max}
+            step={LOOK_SPEED.step}
+            value={cfg.lookSpeed}
+            onChange={(e) => cfg.setLookSpeed(parseFloat(e.target.value))}
+            style={{ width: "calc(100% - 20px)", margin: "0 10px", accentColor: "#5e9bff" }}
+          />
 
           {/* Unumdorlik */}
           <Section title={t("settings.groupPerf")} />
