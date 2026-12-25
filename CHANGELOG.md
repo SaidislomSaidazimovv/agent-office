@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **Portuguese (Brazil).** The panel, notifications and VS Code commands are
+  now available in Portuguese.
 - **A soft glow at night.** On the High quality setting the neon sign, lamps
   and screens glow softly after dark. Medium and Low, and the daytime office,
   look exactly as before.

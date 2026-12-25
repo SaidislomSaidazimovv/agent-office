@@ -2017,7 +2017,7 @@ test("xona belgilari: har xonada bitta, eshik teshigi ustida emas, yo'lak tomond
     const zEnd = sg.zWall + sg.dir * SIGN.depth;
     assert.ok(Math.abs(zEnd) < ROOM_LINE && Math.abs(sg.zWall) <= ROOM_LINE, `${sg.key}: yo'lakda (${sg.zWall} → ${zEnd})`);
     assert.ok(SIGN.y - SIGN.h / 2 > 2.0, "belgi ostidan odam o'tadi (≥2 m)");
-    for (const lang of ["uz", "ru", "en", "tr", "ja", "zh", "ko", "fr"] as const) {
+    for (const lang of ["uz", "ru", "en", "tr", "ja", "zh", "ko", "fr", "pt"] as const) {
       const t = translate(lang, `room.${sg.key}` as never);
       assert.ok(t && t !== `room.${sg.key}`, `${sg.key}: ${lang} tarjimasi bor`);
     }
