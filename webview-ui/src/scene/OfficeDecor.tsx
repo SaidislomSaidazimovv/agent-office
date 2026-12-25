@@ -15,6 +15,7 @@ import { BUILDING, CLUSTERS, type DecorItem, doorLeaf, DESK_W, furnitureShadeRec
 import { LightPools, type Pool } from "./lightPools";
 import { StaticBatch } from "./StaticBatch";
 import { FLOOR_TEX_SIZE, type FloorKind, floorGeometry, floorTexture } from "./textures";
+import { plantLeavesInner, plantLeavesOuter, plantPot } from "./plantGeometry";
 import { cone, cyl, rbox, sphere, stdMat, UNIT_BOX } from "./resources";
 import { visiblePoint } from "./visibility";
 
@@ -250,15 +251,16 @@ export function Plant({ p, scale = 1, still = false }: { p: V3; scale?: number; 
     g.rotation.z = Math.sin(t * 1.1 + ph) * 0.05;
     g.rotation.x = Math.cos(t * 0.85 + ph) * 0.04;
   });
+  // Har o'simlik barglari boshqa tomonga burilgan (joyidan — har safar bir xil)
+  const turn = (((p[0] * 7.31 + p[2] * 3.17) % 6.283) + 6.283) % 6.283;
   return (
     <group position={p} scale={scale}>
-      <mesh position={[0, 0.2, 0]} castShadow><cylinderGeometry args={[0.22, 0.17, 0.4, 10]} />{M("#b5643c")}</mesh>
-      <group ref={leaves} position={[0, 0.4, 0]} userData={still ? undefined : { noBatch: true }}>
-        {[0, 1, 2, 3, 4].map((i) => {
-          const a = (i / 5) * Math.PI * 2;
-          return <mesh key={i} position={[Math.cos(a) * 0.12, 0.35, Math.sin(a) * 0.12]} rotation={[Math.sin(a) * 0.5, 0, Math.cos(a) * -0.5]} castShadow><coneGeometry args={[0.16, 0.8, 5]} />{M(i % 2 ? "#4a8a52" : "#3c7444")}</mesh>;
-        })}
-        <mesh position={[0, 0.6, 0]} castShadow><coneGeometry args={[0.18, 0.7, 5]} />{M("#579a5e")}</mesh>
+      {/* S9-4: profilli tuvak + tuproq; barglar — egilgan tasmalar, 2 mesh (ilgari 6 konus) */}
+      <mesh geometry={plantPot()} material={stdMat("#b5643c", { roughness: 0.85 })} castShadow receiveShadow />
+      <mesh position={[0, 0.375, 0]} geometry={cyl(0.195, 0.195, 0.01, 14)} material={stdMat("#3b2a1e", { roughness: 1 })} />
+      <group ref={leaves} position={[0, 0.38, 0]} rotation={[0, turn, 0]} userData={still ? undefined : { noBatch: true }}>
+        <mesh geometry={plantLeavesOuter()} material={stdMat("#3c7444", { roughness: 0.8 })} castShadow />
+        <mesh geometry={plantLeavesInner()} material={stdMat("#579a5e", { roughness: 0.8 })} castShadow />
       </group>
     </group>
   );
@@ -753,9 +755,13 @@ function Planter({ p, ry = 0 }: { p: V3; ry?: number }) {
     <group position={p} rotation={[0, ry, 0]}>
       <Box p={[0, 0.25, 0]} s={[2.6, 0.5, 0.4]} r={0.03} c="#3a3f47" rough={0.6} />
       <Box p={[0, 0.5, 0]} s={[2.5, 0.02, 0.32]} c="#4a3a2a" rough={1} />
-      {[-0.95, -0.32, 0.32, 0.95].map((x, i) => (
-        <mesh key={x} position={[x, 0.68, 0]} castShadow geometry={sphere(0.26 + (i % 2) * 0.04, 8, 6)} material={stdMat(i % 2 ? "#5c8a52" : "#4f7d4a", { roughness: 0.9 })} />
-      ))}
+      {/* S9-4: har buta — bitta shar o'rniga to'rtta yonma-yon shar (keng, notekis tup) */}
+      {[-0.95, -0.32, 0.32, 0.95].flatMap((x, i) => {
+        const rr = 0.26 + (i % 2) * 0.04, m = stdMat(i % 2 ? "#5c8a52" : "#4f7d4a", { roughness: 0.9 });
+        return ([[-0.19, 0.6, 0.03, 0.7], [0.19, 0.61, -0.03, 0.66], [-0.05, 0.67, -0.05, 0.78], [0.08, 0.65, 0.06, 0.72]] as const).map(([dx, y, dz, k], j) => (
+          <mesh key={`${x},${j}`} position={[x + dx, y, dz]} castShadow geometry={sphere(rr * k, 10, 7)} material={m} />
+        ));
+      })}
     </group>
   );
 }

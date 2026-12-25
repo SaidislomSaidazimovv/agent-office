@@ -35,6 +35,7 @@ import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
+import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
 import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, perimeterOpenCoord, perimeterSide, WALL_HUNG, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, furnitureShadeRects, SHADE_BASE, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
 import { translate } from "../webview-ui/src/i18n.js";
@@ -2178,6 +2179,38 @@ test("mebel kontakt soyasi (S9-3): ko'rinadigan taglik — to'qnashuv izidan chi
   // Siljish: printer tumbasi (x −0.3) va baland shkafi (x +0.45)
   assert.ok(rects.some((r) => Math.abs(r.x0 - (-8.8 - 0.65)) < E && Math.abs(r.x1 - (-8.8 + 0.05)) < E));
   assert.ok(rects.some((r) => Math.abs(r.x0 - (-8.8 + 0.15)) < E && Math.abs(r.x1 - (-8.8 + 0.75)) < E));
+});
+
+test("o'simlik geometriyasi (S9-4): ikki tomonli barglar, NaN yo'q, tuvakdan o'sadi, urug' bo'yicha bir xil", () => {
+  for (const g of [plantLeavesOuter(), plantLeavesInner()]) {
+    const p = g.getAttribute("position"), n = g.getAttribute("normal"), half = p.count / 2;
+    for (const v of [...(p.array as Float32Array), ...(n.array as Float32Array)]) assert.ok(Number.isFinite(v));
+    // Orqa yuz — o'sha cho'qqilar, teskari normal
+    for (let i = 0; i < half; i++) {
+      assert.equal(p.getX(i), p.getX(i + half));
+      assert.ok(Math.abs(n.getY(i) + n.getY(i + half)) < 1e-6);
+    }
+    // Uchburchak aylanishi normalga mos (aks holda FrontSide'da ko'rinmaydi)
+    const ix = g.getIndex()!, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), nn = new THREE.Vector3();
+    for (let t = 0; t < ix.count; t += 3) {
+      const [i, j, k] = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)];
+      a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, j).sub(a); c.fromBufferAttribute(p, k).sub(a);
+      const f = b.cross(c);
+      if (f.length() < 1e-7) continue; // uchidagi nuqtaviy uchburchak
+      nn.fromBufferAttribute(n, i).add(new THREE.Vector3().fromBufferAttribute(n, j)).add(new THREE.Vector3().fromBufferAttribute(n, k));
+      assert.ok(f.dot(nn) > 0, `uchburchak ${t / 3}: aylanish normalga mos`);
+    }
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    assert.ok(bb.min.y > -0.1 && bb.max.y > 0.4 && bb.max.y < 1.05, `balandlik ${bb.min.y}..${bb.max.y}`);
+    assert.ok(Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z) < 0.75, "yon tomonga haddan tashqari yoyilmaydi");
+  }
+  assert.equal(plantLeavesOuter(), plantLeavesOuter(), "keshlangan");
+  const spec = { count: 3, len: 0.5, width: 0.1, t0: 0.2, t1: 1, seed: 5 };
+  assert.deepEqual([...leafCluster(spec).getAttribute("position").array], [...leafCluster(spec).getAttribute("position").array]);
+  plantPot().computeBoundingBox();
+  assert.ok(Math.abs(plantPot().boundingBox!.max.y - 0.4) < 1e-6 && plantPot().boundingBox!.min.y === 0);
+  assert.ok(Math.max(...POT_PROFILE.map(([x]) => x)) <= FOOTPRINT.plant!.hx, "tuvak to'qnashuv izi ichida");
 });
 
 test("yorliqlar: uzoqda yashirin; tanlangan / e'tibor talab qilgan doim ko'rinadi; FPV masofa bo'yicha", () => {
