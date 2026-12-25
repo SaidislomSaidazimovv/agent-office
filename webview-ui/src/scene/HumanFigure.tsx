@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useSettings } from "../settings";
 import type { AgentStatus } from "../store";
-import { BONE_INDEX, type BoneName, buildBones, humanGeometry } from "./humanRig";
+import { BONE_INDEX, type BoneName, buildBones, humanGeometry, skinKeyOf } from "./humanRig";
 import type { CharSkin } from "./roles";
 import { STATUS_COLOR } from "./roles";
 import { basicMat } from "./resources";
@@ -46,7 +46,7 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
   // Har nusxaga o'z skeleti; geometriya bir xil ko'rinishdagilar orasida umumiy.
   // Kalit — qiymatlardan (skin obyekti har renderda yangidan yaratilishi mumkin:
   // characterFor(); obyekt bo'yicha memo har renderda skeletni qayta qurardi).
-  const skinKey = [s.skin, s.hair, s.hairStyle, s.top, s.bottom, s.shoes, s.accessory ?? ""].join("|");
+  const skinKey = skinKeyOf(s);
   const { mesh, bone } = useMemo(() => {
     const geo = humanGeometry(s, detail);
     const bones = buildBones();

@@ -7,6 +7,9 @@ import { DESK_SEATS, SEATS, type Seat, standingSpots } from "./officeLayout";
 export type HairStyle = "short" | "long" | "afro" | "curly" | "medium" | "spiky";
 export type Accessory = "glasses" | "headphones" | "cap" | "beanie" | null;
 
+/** Kiyim uslubi (S9-5): ko'ylak (yoqa, tugma) · xudi (kapyushon, cho'ntak) · jemper. */
+export type Outfit = "shirt" | "hoodie" | "sweater";
+
 export interface CharSkin {
   label: string;
   skin: string;
@@ -17,22 +20,23 @@ export interface CharSkin {
   shoes: string;
   /** Aksessuar (per-agent xilma-xillik uchun) — ko'zoynak/naushnik/shlyapa. */
   accessory?: Accessory;
+  outfit?: Outfit;
 }
 
 // 6 pixel personaj → 6 rol. Ranglar sprite'lardan olingan.
 export const ROLE_PRESETS: Record<string, CharSkin> = {
   // char_1 — sarg'ish uzun soch, qora libos
-  research: { label: "Tadqiqot", skin: "#efc4a2", hair: "#d7a24c", hairStyle: "long", top: "#20222a", bottom: "#26282f", shoes: "#3a2c1e" },
+  research: { label: "Tadqiqot", skin: "#efc4a2", hair: "#d7a24c", hairStyle: "long", top: "#20222a", bottom: "#26282f", shoes: "#3a2c1e", outfit: "sweater" },
   // char_0 — qisqa jigarrang soch, ko'k/oq ko'ylak, navy shim
-  frontend: { label: "Frontend", skin: "#e8b58f", hair: "#6b4a2f", hairStyle: "short", top: "#c3d0e0", bottom: "#2f3a52", shoes: "#20242c" },
+  frontend: { label: "Frontend", skin: "#e8b58f", hair: "#6b4a2f", hairStyle: "short", top: "#c3d0e0", bottom: "#2f3a52", shoes: "#20242c", outfit: "shirt" },
   // char_2 — qora afro, to'q teri, to'q-sariq libos
-  backend: { label: "Backend", skin: "#6e4a34", hair: "#141414", hairStyle: "afro", top: "#cf5a28", bottom: "#d5722a", shoes: "#eaeaea" },
+  backend: { label: "Backend", skin: "#6e4a34", hair: "#141414", hairStyle: "afro", top: "#cf5a28", bottom: "#d5722a", shoes: "#eaeaea", outfit: "hoodie" },
   // char_5 — qora tikanli soch, qizil ko'ylak
-  qa: { label: "QA / Review", skin: "#e8b58f", hair: "#1a1a1a", hairStyle: "spiky", top: "#c0392b", bottom: "#26282f", shoes: "#eaeaea" },
+  qa: { label: "QA / Review", skin: "#e8b58f", hair: "#1a1a1a", hairStyle: "spiky", top: "#c0392b", bottom: "#26282f", shoes: "#eaeaea", outfit: "hoodie" },
   // char_3 — oq/kumush jingalak soch, oq/krem libos (olim)
-  docs: { label: "Hujjatlar", skin: "#d9a884", hair: "#e3e4e6", hairStyle: "curly", top: "#eceae4", bottom: "#c9c4b6", shoes: "#7a5a3a" },
+  docs: { label: "Hujjatlar", skin: "#d9a884", hair: "#e3e4e6", hairStyle: "curly", top: "#eceae4", bottom: "#c9c4b6", shoes: "#7a5a3a", outfit: "shirt" },
   // char_4 — jigarrang o'rta soch, oq ko'ylak, teal shim
-  data: { label: "Ma'lumot", skin: "#e8b58f", hair: "#5a3f28", hairStyle: "medium", top: "#eceae4", bottom: "#2b6b6e", shoes: "#20242c" },
+  data: { label: "Ma'lumot", skin: "#e8b58f", hair: "#5a3f28", hairStyle: "medium", top: "#eceae4", bottom: "#2b6b6e", shoes: "#20242c", outfit: "sweater" },
 };
 
 const PALETTE = Object.values(ROLE_PRESETS);

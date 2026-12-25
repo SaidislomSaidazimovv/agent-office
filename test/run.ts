@@ -42,7 +42,7 @@ import { translate } from "../webview-ui/src/i18n.js";
 import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "../webview-ui/src/scene/architecture.js";
 import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layoutMigrate.js";
 import { declutterLabels, LABEL_DIST, LABEL_ZOOM, labelVisible, needsAttention } from "../webview-ui/src/scene/labelVisibility.js";
-import { bindPosition, BONES, buildBones, buildHumanGeometry, humanGeometry } from "../webview-ui/src/scene/humanRig.js";
+import { bindPosition, BONES, buildBones, buildHumanGeometry, HAT_POS, HAT_R, HAT_TILT, humanGeometry } from "../webview-ui/src/scene/humanRig.js";
 import { ROLE_PRESETS } from "../webview-ui/src/scene/roles.js";
 import { buildingCorners, clampTargetDelta, fitIsoView, groundStep, ISO_OFFSET, PAN_LIMIT, projectIso, TARGET_Y, VIEW_INSETS } from "../webview-ui/src/scene/cameraFit.js";
 import { EDGES, NODES, nearestNode, pathBetween } from "../webview-ui/src/scene/nav.js";
@@ -2296,6 +2296,95 @@ test("humanRig: soch yuzni yopmaydi (ko'z oldida soch yo'q; qoshlar — ko'zdan 
     }
     assert.equal(blocking, 0, `${key} (${preset.hairStyle}): yuz oldida ${blocking} soch nuqtasi`);
   }
+});
+
+test("humanRig (S9-5): bosh kiyimi — soch teshib chiqmaydi, ko'z va qosh ochiq, soyabon oldinda", () => {
+  const styles = ["short", "long", "afro", "curly", "medium", "spiky"] as const;
+  const eye = bindPosition("eyes");
+  const toHat = new THREE.Matrix4().compose(
+    bindPosition("head").add(new THREE.Vector3(...HAT_POS)), new THREE.Quaternion().setFromEuler(new THREE.Euler(HAT_TILT, 0, 0)), new THREE.Vector3(1, 1, 1),
+  ).invert();
+  const HAIR = "#12fe34"; // boshqa hech narsada yo'q rang
+  const hair = new THREE.Color(HAIR), v = new THREE.Vector3();
+  for (const hairStyle of styles) {
+    for (const accessory of ["cap", "beanie"] as const) {
+      const g = buildHumanGeometry({ ...ROLE_PRESETS.qa, hair: HAIR, hairStyle, accessory }, "high");
+      const pos = g.getAttribute("position"), col = g.getAttribute("color");
+      let front = 0;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const isHair = Math.abs(col.getX(i) - hair.r) < 1e-4 && Math.abs(col.getY(i) - hair.g) < 1e-4;
+        // Qosh ustidagi hech narsa ko'z chizig'iga tushmaydi (qosh y ≈ +0.052)
+        if (!isHair && v.z < -0.125 && v.y > eye.y + 0.01) assert.ok(v.y > eye.y + 0.03, `${hairStyle}/${accessory}: ko'z oldi ochiq (y=${(v.y - eye.y).toFixed(3)})`);
+        if (v.z < -0.17 && v.y > 1.5) front++;
+        if (!isHair || Math.abs(v.y - eye.y - 0.052) < 0.014 && v.z < -0.09) continue; // qosh ham soch rangida
+        v.applyMatrix4(toHat);
+        if (v.y > 0.005) assert.ok(v.length() < HAT_R, `${hairStyle}/${accessory}: soch bosh kiyimidan tashqarida (${v.length().toFixed(3)})`);
+      }
+      assert.equal(front > 0, accessory === "cap", `${hairStyle}/${accessory}: soyabon yuz tomonda`);
+    }
+  }
+  // LOD low aksessuarsiz: kepkali agentning yordamchisi ham to'liq sochli
+  const s = { ...ROLE_PRESETS.backend, accessory: "cap" as const };
+  assert.equal(buildHumanGeometry(s, "low").getAttribute("position").count, buildHumanGeometry({ ...s, accessory: null }, "low").getAttribute("position").count);
+});
+
+test("humanRig (S9-5): qo'l — kaft yassi, bosh barmoq ichkarida, uzunligi avvalgidek (stolga botmaydi)", () => {
+  const SKIN = "#12fe34";
+  const c = new THREE.Color(SKIN);
+  const g = buildHumanGeometry({ ...ROLE_PRESETS.qa, skin: SKIN }, "high");
+  const pos = g.getAttribute("position"), col = g.getAttribute("color"), si = g.getAttribute("skinIndex");
+  for (const [bone, inner] of [["elbowL", 1], ["elbowR", -1]] as const) {
+    const b = bindPosition(bone), idx = BONES.findIndex((x) => x.name === bone);
+    const box = new THREE.Box3(), v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      if (si.getX(i) !== idx || Math.abs(col.getX(i) - c.r) > 1e-4 || Math.abs(col.getY(i) - c.g) > 1e-4) continue;
+      box.expandByPoint(v.fromBufferAttribute(pos, i).sub(b));
+    }
+    assert.ok(box.min.y > -0.28 && box.min.y < -0.26, `${bone}: uchi ${box.min.y.toFixed(3)}`);
+    assert.ok(box.max.z - box.min.z < box.max.x - box.min.x, `${bone}: kaft yassi`);
+    const inside = inner > 0 ? box.max.x : -box.min.x, outside = inner > 0 ? -box.min.x : box.max.x;
+    assert.ok(inside > outside + 0.008, `${bone}: bosh barmoq gavda tomonda`);
+  }
+});
+
+test("humanRig (S9-5): kiyim uslubi — kalitda, LOD low'da yo'q, tafsilotlar ko'krakdan uzoqlashmaydi", () => {
+  const base = { ...ROLE_PRESETS.frontend, accessory: null };
+  for (const p of Object.values(ROLE_PRESETS)) assert.ok(p.outfit, `${p.label}: uslub berilgan`);
+  const plain = buildHumanGeometry({ ...base, outfit: undefined }, "high").getAttribute("position").count;
+  const spine = bindPosition("spine");
+  for (const outfit of ["shirt", "hoodie", "sweater"] as const) {
+    const s = { ...base, outfit }, g = buildHumanGeometry(s, "high"), pos = g.getAttribute("position"), si = g.getAttribute("skinIndex");
+    assert.ok(pos.count > plain, outfit);
+    assert.notEqual(humanGeometry(s, "high"), humanGeometry({ ...base, outfit: undefined }, "high"), `${outfit}: kesh kaliti farq qiladi`);
+    assert.equal(buildHumanGeometry(s, "low").getAttribute("position").count, buildHumanGeometry({ ...base, outfit: undefined }, "low").getAttribute("position").count);
+    for (let i = 0; i < pos.count; i++) {
+      if (BONES[si.getX(i)].name !== "spine") continue;
+      assert.ok(pos.getZ(i) > -0.125 && pos.getZ(i) < 0.145, `${outfit}: z ${pos.getZ(i).toFixed(3)}`);
+      assert.ok(pos.getY(i) - spine.y < 0.48, `${outfit}: yoqa iyakka tegmaydi`);
+    }
+  }
+});
+
+test("humanRig (S9-5): yuz — jag' torayadi, ko'z, og'iz va burun bosh yuzasidan ko'rinib turadi", () => {
+  const SKIN = "#12fe34", s = { ...ROLE_PRESETS.frontend, skin: SKIN, accessory: null };
+  const g = buildHumanGeometry(s, "high"), pos = g.getAttribute("position"), col = g.getAttribute("color"), si = g.getAttribute("skinIndex");
+  const head = bindPosition("head"), c = new THREE.Color(SKIN);
+  const width = (y: number) => {
+    let w = 0;
+    for (let i = 0; i < pos.count; i++) if (BONES[si.getX(i)].name === "head" && Math.abs(col.getY(i) - c.g) < 1e-4 && Math.abs(pos.getY(i) - head.y - y) < 0.014 && pos.getZ(i) < 0) w = Math.max(w, Math.abs(pos.getX(i)));
+    return w;
+  };
+  assert.ok(width(-0.08) < width(0.06) * 0.9, `jag' ${width(-0.08).toFixed(3)} < peshana ${width(0.06).toFixed(3)}`);
+  // Yuzning old markazidan nur: ko'z (qorachiq) balandligida teri emas, ko'z birinchi
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+  const first = (x: number, y: number) => {
+    const hit = new THREE.Raycaster(new THREE.Vector3(x, head.y + y, -1), new THREE.Vector3(0, 0, 1)).intersectObject(m)[0];
+    return new THREE.Color().fromBufferAttribute(col as THREE.BufferAttribute, hit.face!.a);
+  };
+  for (const x of [-0.042, 0.042]) assert.ok(first(x, 0.018).g < 0.2, "qorachiq ochiq, qovoq yopib qo'ymagan");
+  const mouth = first(0, -0.058);
+  assert.ok(mouth.g < c.g * 0.6, "og'iz terining ichida qolmagan");
 });
 
 test("humanGeometry: bir xil ko'rinish — bitta umumiy geometriya; LOD low yengilroq", () => {

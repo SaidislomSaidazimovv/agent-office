@@ -24,6 +24,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   sofas have rounded edges; chairs have padded seats and backs that lean; the
   lounge sofas have back cushions. Potted plants grow curved leaves out of a
   proper pot, and the planter bushes are fuller.
+- **More lifelike people.** Agents have real hands, softer faces, and an outfit
+  that fits their role: a shirt, a hoodie or a sweater. Their colours and
+  hairstyles are the same, so you will still recognise them.
 
 ### Fixed
 
@@ -32,6 +35,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   whiteboard, kitchen sign, mirrors and screens hanging on it now disappear
   with it.
 
+- **Hats and headphones fit.** Hair no longer pokes through caps and beanies, a
+  beanie no longer covers the eyes, caps have their visor at the front, and
+  headphones sit over an afro instead of disappearing in it.
 - **Furniture that stood backwards now faces the right way.** The reception
   desk shows its front to the office, the lounge sofa faces its coffee table,
   and a server-room UPS faces the aisle like the racks beside it.
