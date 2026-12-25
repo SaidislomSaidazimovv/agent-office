@@ -27,6 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **More lifelike people.** Agents have real hands, softer faces, and an outfit
   that fits their role: a shirt, a hoodie or a sweater. Their colours and
   hairstyles are the same, so you will still recognise them.
+- **You can see what each agent is doing.** Agents type while they write, lean
+  back to watch a running command, and use the mouse while they read or browse.
+  They raise a hand when they need a permission or an answer, hold their head
+  when something failed, and look at their helpers while waiting for them
+  (before, they kept typing). It all comes from the tool that is really running.
 
 ### Fixed
 
@@ -38,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Hats and headphones fit.** Hair no longer pokes through caps and beanies, a
   beanie no longer covers the eyes, caps have their visor at the front, and
   headphones sit over an afro instead of disappearing in it.
+- **Typing hands rest on the keyboard** instead of sinking into the desk.
 - **Furniture that stood backwards now faces the right way.** The reception
   desk shows its front to the office, the lounge sofa faces its coffee table,
   and a server-room UPS faces the aisle like the racks beside it.
