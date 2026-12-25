@@ -8,6 +8,7 @@ import { slide } from "./collision";
 import { contextHot, EMOTE_MS, emoteFor, LONG_THINK_MS } from "./emotes";
 import { breakRoom, idleDestination, nearestNode, NODES, pathBetween, type WP } from "./nav";
 import { blockedByAgent, clearMeeting, meetingOf, meetSpot, presenceOf, report, seekMeeting, unreport } from "./presence";
+import { activityOf } from "./activity";
 import HumanFigure from "./HumanFigure";
 import { basicMat, contactShadowMat, SHADOW_PLANE, UNIT_BOX } from "./resources";
 import { labelRegistry, needsAttention } from "./labelVisibility";
@@ -407,6 +408,8 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
         skin={preset}
         status={agent.status}
         energy={energyFor(agent.role, agent.seatIndex)}
+        activity={activityOf(agent)}
+        activityKey={agent.toolCalls}
         getState={() => ({ sit: seated.current, moving: movingRef.current, speed: speedRef.current })}
         idleStyle="auto"
       />

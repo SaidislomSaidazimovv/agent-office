@@ -36,6 +36,7 @@ import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { activityOf, toolKind } from "../webview-ui/src/scene/activity.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
+import { COMMAND_TYPING_S, sitPose } from "../webview-ui/src/scene/poses.js";
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
 import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, perimeterOpenCoord, perimeterSide, WALL_HUNG, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, furnitureShadeRects, SHADE_BASE, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
@@ -2278,6 +2279,44 @@ test("activity (S9-6): poza faqat haqiqiy tool/statusdan; notanish tool — umum
   assert.equal(activityOf({ status: "collab" }), "wait");
   assert.equal(activityOf({ status: "blocked", toolName: "Edit" }), "blocked");
   s.removeAgent(960);
+});
+
+/** O'tirgan pozada kaft/tirsakning o'rni (stol markazi sistemasida: stul z = 0.72). */
+function poseHands(p: ReturnType<typeof sitPose>) {
+  const bones = buildBones(), b = (n: string) => bones[BONES.findIndex((x) => x.name === n)];
+  b("pelvis").position.y = 0.55;
+  b("spine").rotation.set(-p.lean, p.spineYaw, 0);
+  b("head").rotation.set(-p.nod, p.yaw, p.tilt);
+  for (const [s, a] of [["L", p.L], ["R", p.R]] as const) { b("shoulder" + s).rotation.set(a[0], a[1], a[2]); b("elbow" + s).rotation.x = a[3]; }
+  bones[0].updateMatrixWorld(true);
+  const at = (n: string, x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(b(n).matrixWorld).add(new THREE.Vector3(0, 0, 0.72));
+  const hand = (s: string) => ({ palm: at("elbow" + s, 0, -0.24, 0.016), elbow: at("elbow" + s, 0, 0, 0) });
+  return { L: hand("L"), R: hand("R"), head: at("head", 0, 0, 0) };
+}
+
+test("pozalar (S9-6): ishlayotgan qo'llar stol USTIDA — klaviatura/sichqonchada, taxtaga botmaydi", () => {
+  const DESK = 0.75; // stol usti (DESK_TOP 0.72 + 0.03)
+  for (const act of ["write", "work", "command", "read", "web"] as const) {
+    for (let t = 0; t < 6; t += 0.07) {
+      const h = poseHands(sitPose(act, t, 0.5, false));
+      for (const s of ["L", "R"] as const) {
+        const { palm, elbow } = h[s];
+        assert.ok(palm.y > DESK + 0.02 && palm.y < DESK + 0.14, `${act}/${s}: kaft y ${palm.y.toFixed(3)}`);
+        assert.ok(palm.z > 0.08 && palm.z < 0.28, `${act}/${s}: kaft z ${palm.z.toFixed(3)}`);
+        // Bilak stolning old chetidan (z = 0.4) yuqoridan o'tadi (yeng radiusi 0.042)
+        const k = (0.4 - palm.z) / (elbow.z - palm.z);
+        if (k > 0 && k < 1) assert.ok(palm.y + (elbow.y - palm.y) * k > DESK + 0.03, `${act}/${s}: bilak stol chetida`);
+      }
+    }
+  }
+  const read = poseHands(sitPose("read", 0, 0, false));
+  assert.ok(Math.abs(read.R.palm.x - 0.33) < 0.04, "o'ng qo'l sichqonchada");
+  assert.ok(Math.abs(poseHands(sitPose("write", 0, 0, false)).R.palm.x) < 0.25, "yozishda klaviaturada");
+  // Buyruq: avval teradi, keyin kuzatadi; harakatni kamaytirishda darrov kuzatadi
+  assert.ok(sitPose("command", 1, COMMAND_TYPING_S - 0.1, false).lean > 0.1);
+  assert.ok(sitPose("command", 1, COMMAND_TYPING_S + 0.1, false).lean < 0);
+  for (const act of ["write", "command", "read", "web", "think"] as const) assert.deepEqual(sitPose(act, 1, 0, true), sitPose(act, 7.3, 0.4, true), `${act}: reducedMotion — qimirlamaydi`);
+  assert.notDeepEqual(sitPose("read", 0, 9, false).R, sitPose("think", 0, 9, false).R, "o'qish ≠ o'ylash");
 });
 
 test("humanRig: suyaklar o'tirish/yozish pozalari mo'ljallangan bo'g'imlarda", () => {

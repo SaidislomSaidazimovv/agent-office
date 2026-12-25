@@ -218,6 +218,8 @@ function Workstation({ seatIndex, agent }: { seatIndex: number; agent?: AgentVie
 
       {/* Klaviatura — doim (stolning bir qismi) */}
       <B p={[0, DESK_TOP + 0.04, 0.14]} s={[0.5, 0.02, 0.16]} m={KEY_M} />
+      {/* Sichqoncha — o'qiyotgan agentning o'ng qo'li shu yerda (poses.ts) */}
+      <mesh position={[0.33, DESK_TOP + 0.03, 0.18]} scale={[0.75, 0.5, 1.15]} geometry={sphere(0.04, 8, 5)} material={KEY_M} />
       {/* Rol stol odati — faqat band stolda (kimningdir buyumi) */}
       {agent && <DeskProp roleKey={roleKeyFor(agent.role, agent.seatIndex)} />}
       {/* Krujka — faqat band stolda (kimningdir shaxsiy buyumi) */}
@@ -237,7 +239,7 @@ function Workstation({ seatIndex, agent }: { seatIndex: number; agent?: AgentVie
       )}
       {clutter >= 4 && (
         <>
-          <mesh position={[0.34, DESK_TOP + 0.09, 0.24]} castShadow geometry={sphere(0.06, 6, 5)} material={PAPER_M} />
+          <mesh position={[0.57, DESK_TOP + 0.09, 0.24]} castShadow geometry={sphere(0.06, 6, 5)} material={PAPER_M} />
           <B p={[-0.2, DESK_TOP + 0.05, -0.24]} s={[0.24, 0.02, 0.28]} m={PAPER_M} />
           <B p={[0.28, DESK_TOP + 0.4, -0.2]} s={[0.11, 0.11, 0.006]} m={NOTE_M} cast={false} />
         </>
