@@ -68,6 +68,22 @@ function shade(hex: string, k: number): string {
   return "#" + (k < 0 ? c.multiplyScalar(1 + k) : c.lerp(new THREE.Color("#ffffff"), k)).getHexString();
 }
 
+/** Bosh (S9-5): shar emas — jag' iyakka qarab torayadi, iyak biroz oldinda. */
+function headGeometry(): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(0.115, 18, 14).scale(0.95, 1.08, 1);
+  const p = g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.max(0, -p.getY(i) / 0.124);
+    p.setX(i, p.getX(i) * (1 - 0.2 * t));
+    p.setZ(i, p.getZ(i) * (p.getZ(i) > 0 ? 1 - 0.22 * t : 1) - 0.01 * t);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Ikki rang aralashmasi (k: 0 — a, 1 — b). */
+const mix = (a: string, b: string, k: number) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+
 const MOUTH = "#8a3d3a";
 const PUPIL = "#1c1c24";
 const WHITE = "#f4f1ec";
@@ -118,8 +134,8 @@ function hairParts(s: CharSkin): Part[] {
   const h = s.hair;
   // Bosh qopqog'i: yuqori yarim sfera, orqaga qiyalatilgan — old cheti peshana
   // tepasida (qosh va ko'z ochiq), orqasi ensani yopadi
-  const cap = (r: number, theta: number) => new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, theta);
-  const out: Part[] = [part(cap(0.126, Math.PI * 0.56), h, "head", [0, 0.012, 0.008], [1, 1.04, 1.05], [0.7, 0, 0])];
+  const cap = (r: number, theta: number) => new THREE.SphereGeometry(r, 20, 8, 0, Math.PI * 2, 0, theta);
+  const out: Part[] = [part(cap(0.126, Math.PI * 0.56), h, "head", [0, 0.012, 0.008], [0.95, 1.04, 1.05], [0.7, 0, 0])];
   switch (s.hairStyle) {
     case "long":
       out.push(part(capsule(0.1, 0.16), h, "head", [0, -0.1, 0.07], [1.05, 1, 0.55]));
@@ -287,18 +303,20 @@ export function buildHumanGeometry(s: CharSkin, lod: "high" | "low" = "high"): T
   arms("L");
   arms("R");
   // Bosh
-  parts.push(part(ball(0.115, 16, 12), s.skin, "head", [0, 0, 0], [0.95, 1.08, 1]));
+  parts.push(part(headGeometry(), s.skin, "head", [0, 0, 0]));
   // LOD low aksessuarsiz chiziladi — soch ham bosh kiyimisiz shaklda
   parts.push(...(lod === "high" && wearsHat(s) ? hairUnderHat(s) : hairParts(lod === "high" ? s : { ...s, accessory: null })));
   if (lod === "high") {
     for (const x of [-0.042, 0.042]) {
       parts.push(part(ball(0.021, 8, 6), WHITE, "eyes", [x, 0, -0.098], [1, 1, 0.55]));
       parts.push(part(ball(0.011, 6, 4), PUPIL, "eyes", [x, 0, -0.11]));
-      parts.push(part(box(0.045, 0.009, 0.012), s.hair, "head", [x, 0.052, -0.103], [1, 1, 1], [0, 0, x < 0 ? 0.12 : -0.12]));
+      // Yuqori qovoq — ko'z yarim yumuq-xotirjam (ilgari hayratda qotgandek edi)
+      parts.push(part(new THREE.SphereGeometry(0.0235, 10, 4, 0, Math.PI * 2, 0, 1.15), shade(s.skin, -0.12), "head", [x, 0.001, -0.098], [1.04, 1, 0.62]));
+      parts.push(part(new THREE.CapsuleGeometry(0.0048, 0.034, 2, 6), s.hair, "head", [x, 0.05, -0.104], [1, 1, 0.8], [0, x < 0 ? 0.25 : -0.25, Math.PI / 2 + (x < 0 ? 0.06 : -0.06)]));
       parts.push(part(ball(0.026, 6, 5), s.skin, "head", [x < 0 ? -0.112 : 0.112, -0.005, 0.01], [0.5, 1, 0.8]));
     }
-    parts.push(part(ball(0.02, 8, 6), s.skin, "head", [0, -0.018, -0.116], [1, 1.15, 1.3]));
-    parts.push(part(box(0.042, 0.007, 0.01), MOUTH, "head", [0, -0.058, -0.106]));
+    parts.push(part(ball(0.016, 8, 6), s.skin, "head", [0, -0.016, -0.114], [0.9, 1.35, 1.15]));
+    parts.push(part(new THREE.TorusGeometry(0.034, 0.0034, 5, 8, 1.15), mix(MOUTH, s.skin, 0.25), "head", [0, -0.024, -0.1055], [1, 1, 1], [0, 0, -Math.PI / 2 - 0.575]));
     parts.push(...accessoryParts(s), ...outfitParts(s));
   }
 

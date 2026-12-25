@@ -2366,6 +2366,27 @@ test("humanRig (S9-5): kiyim uslubi — kalitda, LOD low'da yo'q, tafsilotlar ko
   }
 });
 
+test("humanRig (S9-5): yuz — jag' torayadi, ko'z, og'iz va burun bosh yuzasidan ko'rinib turadi", () => {
+  const SKIN = "#12fe34", s = { ...ROLE_PRESETS.frontend, skin: SKIN, accessory: null };
+  const g = buildHumanGeometry(s, "high"), pos = g.getAttribute("position"), col = g.getAttribute("color"), si = g.getAttribute("skinIndex");
+  const head = bindPosition("head"), c = new THREE.Color(SKIN);
+  const width = (y: number) => {
+    let w = 0;
+    for (let i = 0; i < pos.count; i++) if (BONES[si.getX(i)].name === "head" && Math.abs(col.getY(i) - c.g) < 1e-4 && Math.abs(pos.getY(i) - head.y - y) < 0.014 && pos.getZ(i) < 0) w = Math.max(w, Math.abs(pos.getX(i)));
+    return w;
+  };
+  assert.ok(width(-0.08) < width(0.06) * 0.9, `jag' ${width(-0.08).toFixed(3)} < peshana ${width(0.06).toFixed(3)}`);
+  // Yuzning old markazidan nur: ko'z (qorachiq) balandligida teri emas, ko'z birinchi
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+  const first = (x: number, y: number) => {
+    const hit = new THREE.Raycaster(new THREE.Vector3(x, head.y + y, -1), new THREE.Vector3(0, 0, 1)).intersectObject(m)[0];
+    return new THREE.Color().fromBufferAttribute(col as THREE.BufferAttribute, hit.face!.a);
+  };
+  for (const x of [-0.042, 0.042]) assert.ok(first(x, 0.018).g < 0.2, "qorachiq ochiq, qovoq yopib qo'ymagan");
+  const mouth = first(0, -0.058);
+  assert.ok(mouth.g < c.g * 0.6, "og'iz terining ichida qolmagan");
+});
+
 test("humanGeometry: bir xil ko'rinish — bitta umumiy geometriya; LOD low yengilroq", () => {
   const s = ROLE_PRESETS.backend;
   assert.equal(humanGeometry({ ...s }, "high"), humanGeometry({ ...s }, "high"), "kesh qiymat bo'yicha");
