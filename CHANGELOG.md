@@ -20,6 +20,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Furniture sits on the floor.** Cabinets, shelves, server racks, counters,
   sofas and armchairs now have a soft shadow where they meet the floor, like
   the walls already had, so they no longer look pasted on.
+- **Softer furniture and real-looking plants.** Desks, counters, cabinets and
+  sofas have rounded edges; chairs have padded seats and backs that lean; the
+  lounge sofas have back cushions. Potted plants grow curved leaves out of a
+  proper pot, and the planter bushes are fuller.
 
 ### Fixed
 
