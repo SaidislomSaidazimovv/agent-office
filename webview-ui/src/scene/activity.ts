@@ -21,6 +21,15 @@ export function toolKind(name: string | undefined): ToolKind {
  *  bo'yicha · wait — yordamchilarni kutish · ask — ruxsat/javob kutish · blocked — xato */
 export type Activity = "idle" | "think" | "work" | "write" | "command" | "read" | "web" | "wait" | "ask" | "blocked";
 
+/** Ish pozasi kamida shuncha turadi (s) — toollar tez almashganda sakramaydi. */
+export const POSE_HOLD_S = 1;
+/** Hozir ko'rsatiladigan faoliyat. Ruxsat, xato va bo'shash KECHIKMAYDI (ikki tomonga ham).
+ *  @param age `shown` qancha vaqtdan beri ko'rsatilyapti (s) */
+export function holdActivity(shown: Activity, next: Activity, age: number): Activity {
+  const instant = (a: Activity) => a === "ask" || a === "blocked" || a === "idle";
+  return age >= POSE_HOLD_S || instant(next) || instant(shown) ? next : shown;
+}
+
 export function activityOf(a: { status: AgentStatus; toolName?: string; reading?: boolean }): Activity {
   switch (a.status) {
     case "idle": return "idle";

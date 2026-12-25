@@ -34,7 +34,7 @@ import { autoStep, BACKOFF_START_MS, FrameWindow, GOOD_WINDOWS, initialAuto, PAU
 import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
-import { activityOf, toolKind } from "../webview-ui/src/scene/activity.js";
+import { type Activity, activityOf, holdActivity, POSE_HOLD_S, toolKind } from "../webview-ui/src/scene/activity.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { COMMAND_TYPING_S, helperSlot, sitPose } from "../webview-ui/src/scene/poses.js";
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
@@ -2279,6 +2279,23 @@ test("activity (S9-6): poza faqat haqiqiy tool/statusdan; notanish tool — umum
   assert.equal(activityOf({ status: "collab" }), "wait");
   assert.equal(activityOf({ status: "blocked", toolName: "Edit" }), "blocked");
   s.removeAgent(960);
+});
+
+test("activity (S9-6): tez almashgan toollar pozani sakratmaydi; ruxsat, xato va bo'shash darrov", () => {
+  assert.equal(holdActivity("write", "read", 0.2), "write");
+  assert.equal(holdActivity("write", "read", POSE_HOLD_S), "read");
+  for (const a of ["ask", "blocked", "idle"] as const) {
+    assert.equal(holdActivity("write", a, 0), a, `${a}: kechikmaydi`);
+    assert.equal(holdActivity(a, "write", 0), "write", `${a}dan chiqish kechikmaydi`);
+  }
+  // 10 s davomida har 0.15 s almashadigan toollar: soniyasiga ko'pi bilan bitta o'tish
+  let shown: Activity = "think", age = 0, switches = 0;
+  for (let i = 0; i < 600; i++) {
+    const want: Activity = (["write", "think", "read"] as const)[Math.floor(i / 9) % 3];
+    const next = holdActivity(shown, want, age);
+    if (next !== shown) { shown = next; age = 0; switches++; } else age += 1 / 60;
+  }
+  assert.ok(switches >= 5 && switches <= 10, `o'tishlar: ${switches}`);
 });
 
 test("pozalar (S9-6): kutish — yozmaydi; ruxsat — qo'l boshdan baland; xato — qo'llar boshda", () => {

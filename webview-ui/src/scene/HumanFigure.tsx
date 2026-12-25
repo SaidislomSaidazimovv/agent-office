@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useSettings } from "../settings";
 import type { AgentStatus } from "../store";
-import { type Activity, activityOf } from "./activity";
+import { type Activity, activityOf, holdActivity } from "./activity";
 import { BONE_INDEX, type BoneName, buildBones, humanGeometry, skinKeyOf } from "./humanRig";
 import { sitPose } from "./poses";
 import type { CharSkin } from "./roles";
@@ -46,7 +46,7 @@ function damp(c: number, t: number, l: number, dt: number): number {
 }
 
 export default function HumanFigure({ skin: s, status, pose = "sit", moving = false, detail = "high", getState, energy = 1, activity, activityKey = 0, idleStyle = 0 }: Props) {
-  const act = activity ?? activityOf({ status });
+  const wanted = activity ?? activityOf({ status });
   const en = Math.max(0.5, Math.min(1.6, energy));
   const rootRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
@@ -78,7 +78,7 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
   const glanceCd = useRef(3 + Math.random() * 5);
   const headYaw = useRef(0);
   /** Joriy ish qancha davom etyapti (poza boshlanishi — terish — shundan). */
-  const work = useRef({ act, key: activityKey, age: 0 });
+  const work = useRef({ act: wanted, key: activityKey, age: 0 });
   const autoStyle = useRef(Math.floor(Math.random() * IDLE_STYLES));
   const autoCd = useRef(40 + Math.random() * 80);
 
@@ -91,7 +91,8 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
     const st = getState ? getState() : { sit: pose === "sit", moving };
     const sit = st.sit;
     const wk = work.current;
-    if (wk.act !== act || wk.key !== activityKey) { wk.act = act; wk.key = activityKey; wk.age = 0; }
+    const act = holdActivity(wk.act, wanted, wk.age);
+    if (wk.act !== act || (act === wanted && wk.key !== activityKey)) { wk.act = act; wk.key = activityKey; wk.age = 0; }
     else wk.age += dt;
     // Stoldagi ish pozasi (bo'sh o'tirish — quyida, idleStyle bo'yicha). E'tibor
     // so'raydigan holatlar (ruxsat, xato) tik turgan agentda ham ko'rinadi.
