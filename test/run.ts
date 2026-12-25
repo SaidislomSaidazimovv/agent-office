@@ -34,6 +34,7 @@ import { autoStep, BACKOFF_START_MS, FrameWindow, GOOD_WINDOWS, initialAuto, PAU
 import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
+import { activityOf, toolKind } from "../webview-ui/src/scene/activity.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
@@ -2246,6 +2247,37 @@ test("yorliq tartiblash: ustma-ust tushganda yaqini qoladi; ustuvor doim; tegmay
   // Barqaror tartib: bir xil kirish — bir xil natija
   const inp = [box(10, 50, 50, 3), box(11, 60, 52, 3), box(12, 300, 50, 1)];
   assert.deepEqual([...declutterLabels(inp)], [...declutterLabels([...inp].reverse())]);
+});
+
+test("activity (S9-6): poza faqat haqiqiy tool/statusdan; notanish tool — umumiy", () => {
+  assert.equal(toolKind("Edit"), "write");
+  assert.equal(toolKind("Bash"), "command");
+  assert.equal(toolKind("Grep"), "read");
+  assert.equal(toolKind("WebSearch"), "web");
+  for (const n of [undefined, "", "mcp__x__y", "toString", "constructor"]) assert.equal(toolKind(n), "other", String(n));
+  // Store orqali to'liq yo'l: tool boshlanishi → tugashi
+  const s = useOffice.getState();
+  s.addAgent({ id: 960, folderName: "proj" });
+  const act = () => activityOf(useOffice.getState().agents[960]);
+  assert.equal(act(), "idle");
+  s.setActive(960, true);
+  assert.equal(act(), "think");
+  for (const [tool, want] of [["Edit", "write"], ["Bash", "command"], ["Read", "read"], ["WebFetch", "web"], ["mcp__a__b", "work"]] as const) {
+    s.setTool(960, tool, tool + " x");
+    assert.equal(act(), want, tool);
+    s.toolDone(960);
+    assert.equal(act(), "think", tool + " tugadi");
+    assert.equal(useOffice.getState().agents[960].toolName, undefined);
+  }
+  s.setTool(960, "Edit", "Edit a.ts");
+  s.setPermission(960, true);
+  assert.equal(act(), "ask", "ruxsat kutish yozishdan ustun");
+  s.setPermission(960, false);
+  s.clearTools(960);
+  assert.equal(useOffice.getState().agents[960].toolName, undefined);
+  assert.equal(activityOf({ status: "collab" }), "wait");
+  assert.equal(activityOf({ status: "blocked", toolName: "Edit" }), "blocked");
+  s.removeAgent(960);
 });
 
 test("humanRig: suyaklar o'tirish/yozish pozalari mo'ljallangan bo'g'imlarda", () => {
