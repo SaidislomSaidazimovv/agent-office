@@ -10,6 +10,7 @@ import { breakRoom, idleDestination, nearestNode, NODES, pathBetween, type WP } 
 import { blockedByAgent, clearMeeting, meetingOf, meetSpot, presenceOf, report, seekMeeting, unreport } from "./presence";
 import { activityOf } from "./activity";
 import HumanFigure from "./HumanFigure";
+import { helperSlot } from "./poses";
 import { basicMat, contactShadowMat, SHADOW_PLANE, UNIT_BOX } from "./resources";
 import { labelRegistry, needsAttention } from "./labelVisibility";
 import { type CharSkin, characterFor, energyFor, isStandingSeat, roleKeyFor, seatFor, sitPoint, STATUS_COLOR, tokenBar } from "./roles";
@@ -519,10 +520,6 @@ function AgentAvatar({ agent }: { agent: AgentView }) {
 // (easeOutBack) bilan kattalashadi, ketganda kichrayib yo'qoladi (leaving),
 // so'ng onExited orqali ro'yxatdan chiqadi. Joyi `slot` bo'yicha barqaror.
 const SUB_TARGET = 0.5;
-/** Yordamchi joyi — slot bo'yicha BARQAROR (o'rtadagi ketsa qolganlari sakramaydi). */
-export function helperSlot(slot: number): { x: number; z: number } {
-  return { x: 0.9 + (slot % 2) * 0.62, z: 0.45 - Math.floor(slot / 2) * 0.62 };
-}
 function SubAgent({ skin, slot, leaving, label, showLabel, onExited }: { skin: CharSkin; slot: number; leaving: boolean; label?: string; showLabel: boolean; onExited: () => void }) {
   const t = useT();
   const g = useRef<THREE.Group>(null);

@@ -36,7 +36,7 @@ import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { activityOf, toolKind } from "../webview-ui/src/scene/activity.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
-import { COMMAND_TYPING_S, sitPose } from "../webview-ui/src/scene/poses.js";
+import { COMMAND_TYPING_S, helperSlot, sitPose } from "../webview-ui/src/scene/poses.js";
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
 import { floorGeometry } from "../webview-ui/src/scene/textures.js";
 import { BACK_DEPTH, BUILDING, doorLeaf, ISO_WALL_H, isoCutHides, perimeterOpenCoord, perimeterSide, WALL_HUNG, FOOTPRINT, FPV_BOUNDS, FPV_START, itemRect, ROOM_DECOR, WALL_ITEM_HALF_W, OPEN_FURNITURE, PERIM_VIS_HALF, ROOM_FURNITURE, ROOM_LINE, ROOMS as LAYOUT_ROOMS, SEATS as LAYOUT_SEATS, furnitureRects, furnitureShadeRects, SHADE_BASE, WALL_VIS_HALF, wallRects } from "../webview-ui/src/scene/officeLayout.js";
@@ -2279,6 +2279,26 @@ test("activity (S9-6): poza faqat haqiqiy tool/statusdan; notanish tool — umum
   assert.equal(activityOf({ status: "collab" }), "wait");
   assert.equal(activityOf({ status: "blocked", toolName: "Edit" }), "blocked");
   s.removeAgent(960);
+});
+
+test("pozalar (S9-6): kutish — yozmaydi; ruxsat — qo'l boshdan baland; xato — qo'llar boshda", () => {
+  const DESK = 0.75;
+  for (let t = 0; t < 6; t += 0.1) {
+    const ask = poseHands(sitPose("ask", t, 1, false));
+    assert.ok(ask.R.palm.y > ask.head.y + 0.12, "ko'tarilgan qo'l bosh ustidan baland");
+    assert.ok(ask.R.palm.distanceTo(ask.head) > 0.2, "qo'l boshga botmaydi");
+    const bl = poseHands(sitPose("blocked", t, 1, false));
+    for (const s of ["L", "R"] as const) {
+      const d = bl[s].palm.distanceTo(bl.head);
+      assert.ok(d > 0.11 && d < 0.19, `xato/${s}: kaft boshda (${d.toFixed(3)})`);
+      assert.ok(bl[s].elbow.y > DESK, "tirsak stol ustida");
+    }
+    const wt = poseHands(sitPose("wait", t, 1, false));
+    for (const s of ["L", "R"] as const) assert.ok(wt[s].palm.y < DESK - 0.06, "yordamchini kutayotgan agent klaviaturada emas");
+  }
+  // Yordamchilar o'ngda (+x) — bosh o'sha tomonga burilgan (manfiy = o'ngga)
+  assert.ok(helperSlot(0).x > 0 && sitPose("wait", 0, 0, false).yaw < -0.5);
+  for (const act of ["wait", "ask", "blocked"] as const) assert.deepEqual(sitPose(act, 1, 0, true), sitPose(act, 7.3, 9, true), `${act}: reducedMotion`);
 });
 
 /** O'tirgan pozada kaft/tirsakning o'rni (stol markazi sistemasida: stul z = 0.72). */

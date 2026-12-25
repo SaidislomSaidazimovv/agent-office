@@ -93,8 +93,10 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
     const wk = work.current;
     if (wk.act !== act || wk.key !== activityKey) { wk.act = act; wk.key = activityKey; wk.age = 0; }
     else wk.age += dt;
-    // Stoldagi ish pozasi (bo'sh o'tirish — quyida, idleStyle bo'yicha)
-    const desk = sit && act !== "idle" ? sitPose(act, tt, wk.age, rm) : null;
+    // Stoldagi ish pozasi (bo'sh o'tirish — quyida, idleStyle bo'yicha). E'tibor
+    // so'raydigan holatlar (ruxsat, xato) tik turgan agentda ham ko'rinadi.
+    const alert = act === "ask" || act === "blocked";
+    const desk = (sit && act !== "idle") || (alert && !sit && !st.moving) ? sitPose(act, tt, wk.age, rm) : null;
     const working = act === "write" || act === "work";
     const walk = !sit && st.moving;
     const idleNow = sit && status === "idle";
@@ -167,7 +169,6 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
 
     let nod = 0, tilt = 0;
     if (stretching) nod = -0.3;
-    else if (status === "review") nod = 0.14;
     else if (desk) { tilt = desk.tilt; nod = desk.nod; }
     else if (idleSit === 2) nod = 0.42; // telefonga qaraydi
     if ((desk?.glance ?? true) && idleSit !== 2 && !rm) {
@@ -212,7 +213,7 @@ export default function HumanFigure({ skin: s, status, pose = "sit", moving = fa
     bone("elbowR").rotation.x = damp(bone("elbowR").rotation.x, elTR, 10, dt);
 
     if (rootRef.current) {
-      const sway = status === "blocked" ? Math.sin(tt * 20) * 0.02 : walk ? gaitC * 0.028 * wb : Math.sin(tt * 0.7) * 0.01;
+      const sway = walk ? gaitC * 0.028 * wb : Math.sin(tt * 0.7) * 0.01;
       rootRef.current.rotation.z = damp(rootRef.current.rotation.z, sway, walk ? 9 : 5, dt);
     }
   });
