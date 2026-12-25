@@ -2329,6 +2329,25 @@ test("humanRig (S9-5): bosh kiyimi — soch teshib chiqmaydi, ko'z va qosh ochiq
   assert.equal(buildHumanGeometry(s, "low").getAttribute("position").count, buildHumanGeometry({ ...s, accessory: null }, "low").getAttribute("position").count);
 });
 
+test("humanRig (S9-5): qo'l — kaft yassi, bosh barmoq ichkarida, uzunligi avvalgidek (stolga botmaydi)", () => {
+  const SKIN = "#12fe34";
+  const c = new THREE.Color(SKIN);
+  const g = buildHumanGeometry({ ...ROLE_PRESETS.qa, skin: SKIN }, "high");
+  const pos = g.getAttribute("position"), col = g.getAttribute("color"), si = g.getAttribute("skinIndex");
+  for (const [bone, inner] of [["elbowL", 1], ["elbowR", -1]] as const) {
+    const b = bindPosition(bone), idx = BONES.findIndex((x) => x.name === bone);
+    const box = new THREE.Box3(), v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      if (si.getX(i) !== idx || Math.abs(col.getX(i) - c.r) > 1e-4 || Math.abs(col.getY(i) - c.g) > 1e-4) continue;
+      box.expandByPoint(v.fromBufferAttribute(pos, i).sub(b));
+    }
+    assert.ok(box.min.y > -0.28 && box.min.y < -0.26, `${bone}: uchi ${box.min.y.toFixed(3)}`);
+    assert.ok(box.max.z - box.min.z < box.max.x - box.min.x, `${bone}: kaft yassi`);
+    const inside = inner > 0 ? box.max.x : -box.min.x, outside = inner > 0 ? -box.min.x : box.max.x;
+    assert.ok(inside > outside + 0.008, `${bone}: bosh barmoq gavda tomonda`);
+  }
+});
+
 test("humanGeometry: bir xil ko'rinish — bitta umumiy geometriya; LOD low yengilroq", () => {
   const s = ROLE_PRESETS.backend;
   assert.equal(humanGeometry({ ...s }, "high"), humanGeometry({ ...s }, "high"), "kesh qiymat bo'yicha");

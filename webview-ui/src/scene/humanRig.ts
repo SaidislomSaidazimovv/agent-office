@@ -203,8 +203,19 @@ export function buildHumanGeometry(s: CharSkin, lod: "high" | "low" = "high"): T
     const sh = `shoulder${side}` as BoneName, el = `elbow${side}` as BoneName;
     parts.push(part(ball(0.056, 10, 6), s.top, sh, [side === "L" ? 0.012 : -0.012, -0.015, 0]));
     parts.push(part(capsule(0.052, 0.16), s.top, sh, [0, -0.13, 0]));
-    parts.push(part(capsule(0.042, 0.15), s.top, el, [0, -0.1, 0.01]));
-    parts.push(part(ball(0.044, 8, 6), s.skin, el, [0, -0.225, 0.02], [0.85, 1.15, 0.75]));
+    parts.push(part(capsule(0.042, 0.13), s.top, el, [0, -0.09, 0.01]));
+    if (lod === "low") {
+      parts.push(part(ball(0.044, 8, 6), s.skin, el, [0, -0.225, 0.02], [0.85, 1.15, 0.75]));
+      return;
+    }
+    // Qo'l (S9-5): bilak → kaft → birlashgan barmoqlar + ichkariga qaragan bosh
+    // barmoq. Kaft tekisligi +z ga — yozayotganda (bilak oldinga) pastga, klaviaturaga
+    // qaraydi. Umumiy uzunlik avvalgi sharcha bilan bir xil: qo'l stolga botmaydi.
+    const inner = side === "L" ? 1 : -1;
+    parts.push(part(new THREE.CylinderGeometry(0.027, 0.024, 0.05, 8), s.skin, el, [0, -0.195, 0.012]));
+    parts.push(part(ball(0.036, 10, 6), s.skin, el, [0, -0.224, 0.016], [0.95, 1.05, 0.52]));
+    parts.push(part(new THREE.CapsuleGeometry(0.026, 0.02, 3, 8), s.skin, el, [0, -0.246, 0.02], [1.12, 0.9, 0.5], [-0.16, 0, 0]));
+    parts.push(part(new THREE.CapsuleGeometry(0.0105, 0.026, 2, 6), s.skin, el, [inner * 0.036, -0.226, 0.018], [1, 1, 1], [0, 0, inner * 0.5]));
   };
   // Tos (shim) va gavda (ko'ylak) — aylanma profil (lathe): son → bel → ko'krak →
   // yelka bitta silliq egri chiziq. Shim qismi tos suyagiga, ko'ylak gavdaga
