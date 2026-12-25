@@ -30,6 +30,17 @@ export function contactShadowMat(): THREE.MeshBasicMaterial {
   return _shadowMat;
 }
 
+// ── Material sinflari (S9-4) — yorug'likni har xil qaytaradi ──
+// Ilgari mato 0.6–0.85, yog'och 0.6, metall uch xil edi: hammasi bir xil plastik
+// ko'rinardi. Bitta sinf = bitta qiymat — StaticBatch'da ham kamroq guruh.
+/** Mato (divan, kreslo, stul) — deyarli mat. */
+export const FABRIC_ROUGH = 0.95;
+/** Laklangan yog'och — yumshoq yaltiroq. */
+export const WOOD_ROUGH = 0.5;
+/** Po'lat. Metalness o'rtacha: kuchli bo'lsa kuchsiz atrof-muhit xaritasida qorayadi. */
+export const METAL_ROUGH = 0.35;
+export const METALNESS = 0.5;
+
 const stdCache = new Map<string, THREE.MeshStandardMaterial>();
 const basicCache = new Map<string, THREE.MeshBasicMaterial>();
 const cylCache = new Map<string, THREE.CylinderGeometry>();

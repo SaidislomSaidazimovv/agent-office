@@ -4,7 +4,7 @@ import type { AgentView } from "../store";
 import { useOffice } from "../store";
 import { clutterLevel } from "./clutter";
 import { useDaylight } from "./daylight";
-import { basicMat, cone, cyl, rbox, sphere, stdMat, UNIT_BOX } from "./resources";
+import { basicMat, cone, cyl, FABRIC_ROUGH, METAL_ROUGH, METALNESS, rbox, sphere, stdMat, UNIT_BOX } from "./resources";
 import { roleKeyFor, seatFor, STATUS_COLOR } from "./roles";
 
 // ── Ish joyi — MEBEL (personaj AgentAvatar'da, alohida) ──────
@@ -35,9 +35,9 @@ const MUG_M = stdMat("#ffffff", { roughness: 0.4 });
 const PAPER_M = stdMat("#f7f5ef", { roughness: 0.9 });
 const MUG2_M = stdMat("#c96a4e", { roughness: 0.5 });
 const NOTE_M = stdMat("#ffd60a", { roughness: 0.85 });
-const CHAIR_M = stdMat("#2c313a", { roughness: 0.6 });
+const CHAIR_M = stdMat("#2c313a", { roughness: FABRIC_ROUGH });
 const ARM_M = stdMat("#1c2027");
-const POST_M = stdMat("#8b929c", { roughness: 0.35, metalness: 0.5 });
+const POST_M = stdMat("#8b929c", { roughness: METAL_ROUGH, metalness: METALNESS });
 const STAR_M = stdMat("#3a3f47", { roughness: 0.45, metalness: 0.25 });
 const PED_M = stdMat("#d9d6cf", { roughness: 0.5 }); // tortmali shkafcha (S8-5)
 const LAMP_M = stdMat("#2a2e35", { roughness: 0.4 }); // stol chirog'i qalpog'i

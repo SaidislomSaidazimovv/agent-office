@@ -16,7 +16,7 @@ import { LightPools, type Pool } from "./lightPools";
 import { StaticBatch } from "./StaticBatch";
 import { FLOOR_TEX_SIZE, type FloorKind, floorGeometry, floorTexture } from "./textures";
 import { plantLeavesInner, plantLeavesOuter, plantPot } from "./plantGeometry";
-import { cone, cyl, rbox, sphere, stdMat, UNIT_BOX } from "./resources";
+import { cone, cyl, FABRIC_ROUGH, METAL_ROUGH, METALNESS, rbox, sphere, stdMat, UNIT_BOX, WOOD_ROUGH } from "./resources";
 import { visiblePoint } from "./visibility";
 
 // ── Katta ko'p-xonali ofis (server/xojatxona/kutubxona/shisha) ──
@@ -25,7 +25,7 @@ import { visiblePoint } from "./visibility";
 type V3 = [number, number, number];
 const M = (color: string, rough = 0.9) => <meshStandardMaterial color={color} roughness={rough} />;
 // Metall/chrome (zamonaviy oyoq-ramkalar uchun)
-const MM = (color: string, rough = 0.35, metal = 0.85) => <meshStandardMaterial color={color} roughness={rough} metalness={metal} />;
+const MM = (color: string, rough = METAL_ROUGH, metal = METALNESS) => <meshStandardMaterial color={color} roughness={rough} metalness={metal} />;
 const WALL_H = 2.6;
 const WALL_T = WALL_VIS_HALF * 2; // chizilgan ichki devor qalinligi (officeLayout)
 // ── Zamonaviy palitra ──
@@ -39,9 +39,9 @@ const ACCENT = "#4c8bf5"; // ko'k aksent
 // Barcha qutilar — BITTA birlik geometriya (scale bilan) + KESHLANGAN material.
 // `r` (S9-4) — qirralari yumaloq (o'lchami bo'yicha keshlangan geometriya):
 // ko'zga tashlanadigan mebel tanasi va ustlari uchun; mayda detallar oddiy quti.
-function Box({ p, s, c, rough = 0.9, r }: { p: V3; s: V3; c: string; rough?: number; r?: number }) {
-  if (r) return <mesh position={p} geometry={rbox(s[0], s[1], s[2], r)} material={stdMat(c, { roughness: rough })} castShadow receiveShadow />;
-  return <mesh position={p} scale={s} geometry={UNIT_BOX} material={stdMat(c, { roughness: rough })} castShadow receiveShadow />;
+function Box({ p, s, c, rough = 0.9, metal = 0, r }: { p: V3; s: V3; c: string; rough?: number; metal?: number; r?: number }) {
+  if (r) return <mesh position={p} geometry={rbox(s[0], s[1], s[2], r)} material={stdMat(c, { roughness: rough, metalness: metal })} castShadow receiveShadow />;
+  return <mesh position={p} scale={s} geometry={UNIT_BOX} material={stdMat(c, { roughness: rough, metalness: metal })} castShadow receiveShadow />;
 }
 
 // Xona poli — protsedural naqsh (S8-3) × xona rangi. UV dunyo koordinatasida
@@ -269,18 +269,18 @@ export function Sofa({ p, ry = 0, c = "#3d4756" }: { p: V3; ry?: number; c?: str
   return (
     <group position={p} rotation={[0, ry, 0]}>
       {/* pastki blok + yumshoq yostiqlar */}
-      <Box p={[0, 0.22, 0]} s={[2.2, 0.24, 0.9]} r={0.03} c={c} rough={0.85} />
-      <Box p={[-0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.06} c={c} rough={0.7} />
-      <Box p={[0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.06} c={c} rough={0.7} />
+      <Box p={[0, 0.22, 0]} s={[2.2, 0.24, 0.9]} r={0.03} c={c} rough={FABRIC_ROUGH} />
+      <Box p={[-0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.06} c={c} rough={FABRIC_ROUGH} />
+      <Box p={[0.55, 0.4, 0.05]} s={[1.0, 0.16, 0.78]} r={0.06} c={c} rough={FABRIC_ROUGH} />
       {/* suyanchiq: past ramka + ikki yostiq, orqaga qiya (S9-4) */}
-      <Box p={[0, 0.5, -0.37]} s={[2.2, 0.32, 0.16]} r={0.04} c={c} rough={0.85} />
+      <Box p={[0, 0.5, -0.37]} s={[2.2, 0.32, 0.16]} r={0.04} c={c} rough={FABRIC_ROUGH} />
       {[-0.53, 0.53].map((x) => (
         <group key={x} position={[x, 0.46, -0.31]} rotation={[-0.18, 0, 0]}>
-          <Box p={[0, 0.2, 0]} s={[0.98, 0.4, 0.16]} r={0.06} c={c} rough={0.7} />
+          <Box p={[0, 0.2, 0]} s={[0.98, 0.4, 0.16]} r={0.06} c={c} rough={FABRIC_ROUGH} />
         </group>
       ))}
-      <Box p={[-1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} r={0.05} c={c} rough={0.7} />
-      <Box p={[1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} r={0.05} c={c} rough={0.7} />
+      <Box p={[-1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} r={0.05} c={c} rough={FABRIC_ROUGH} />
+      <Box p={[1.05, 0.42, 0]} s={[0.16, 0.44, 0.9]} r={0.05} c={c} rough={FABRIC_ROUGH} />
       {/* nozik chrome oyoqlar */}
       {[[-0.95, -0.35], [0.95, -0.35], [-0.95, 0.35], [0.95, 0.35]].map(([x, z], i) => (
         <mesh key={i} position={[x, 0.06, z]}><cylinderGeometry args={[0.03, 0.03, 0.12, 8]} />{MM(STEEL)}</mesh>
@@ -318,10 +318,10 @@ export function MeetingTable({ p, r = 1.1 }: { p: V3; r?: number }) {
 function ModChair({ c = "#2c313a" }: { c?: string }) {
   return (
     <group>
-      <Box p={[0, 0.44, 0]} s={[0.44, 0.07, 0.44]} r={0.03} c={c} rough={0.6} />
+      <Box p={[0, 0.44, 0]} s={[0.44, 0.07, 0.44]} r={0.03} c={c} rough={FABRIC_ROUGH} />
       {/* suyanchiq orqaga biroz qiya (S9-4) */}
       <group position={[0, 0.47, -0.18]} rotation={[-0.12, 0, 0]}>
-        <Box p={[0, 0.23, 0]} s={[0.44, 0.46, 0.06]} r={0.03} c={c} rough={0.6} />
+        <Box p={[0, 0.23, 0]} s={[0.44, 0.46, 0.06]} r={0.03} c={c} rough={FABRIC_ROUGH} />
       </group>
       <mesh position={[0, 0.22, 0]}><cylinderGeometry args={[0.03, 0.03, 0.4, 8]} />{MM(STEEL)}</mesh>
       {[0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return <mesh key={i} position={[Math.cos(a) * 0.2, 0.03, Math.sin(a) * 0.2]}><boxGeometry args={[0.2, 0.04, 0.05]} />{MM("#4a4f57")}</mesh>; })}
@@ -408,7 +408,7 @@ export function EmptyDesk({ p, ry = 0 }: { p: V3; ry?: number }) {
       <Box p={[0, 0.72, 0]} s={[1.4, 0.06, 0.75]} r={0.015} c={DESKTOP} rough={0.4} />
       <Box p={[0, 0.68, 0]} s={[1.42, 0.03, 0.77]} c="#2a2e35" />
       {/* nozik chrome A-oyoqlar */}
-      {[-0.6, 0.6].map((x) => <mesh key={x} position={[x, 0.34, 0]}><boxGeometry args={[0.05, 0.68, 0.64]} />{MM("#4a4f57", 0.4, 0.6)}</mesh>)}
+      {[-0.6, 0.6].map((x) => <mesh key={x} position={[x, 0.34, 0]}><boxGeometry args={[0.05, 0.68, 0.64]} />{MM("#4a4f57")}</mesh>)}
       {/* ingichka slim monitor + stend */}
       <Box p={[0, 1.04, -0.22]} s={[0.66, 0.4, 0.03]} c="#12151a" rough={0.3} />
       <mesh position={[0, 1.04, -0.2]}><planeGeometry args={[0.6, 0.34]} /><meshBasicMaterial color="#1c3350" /></mesh>
@@ -653,7 +653,7 @@ function CollabTable({ p, ry = 0 }: { p: V3; ry?: number }) {
       {[-0.78, 0.78].flatMap((z) => [-0.75, 0, 0.75].map((x) => (
         <group key={`${x},${z}`} position={[x, 0, z]}>
           <mesh position={[0, 0.76, 0]} castShadow geometry={cyl(0.18, 0.18, 0.05, 14)} material={stdMat("#3a3f47", { roughness: 0.6 })} />
-          <mesh position={[0, 0.38, 0]} geometry={cyl(0.025, 0.025, 0.72, 8)} material={stdMat(METAL, { roughness: 0.35, metalness: 0.5 })} />
+          <mesh position={[0, 0.38, 0]} geometry={cyl(0.025, 0.025, 0.72, 8)} material={stdMat(METAL, { roughness: METAL_ROUGH, metalness: METALNESS })} />
           <mesh position={[0, 0.015, 0]} geometry={cyl(0.2, 0.2, 0.03, 14)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
         </group>
       )))}
@@ -668,7 +668,7 @@ function StandBoard({ p, ry = 0 }: { p: V3; ry?: number }) {
       <Box p={[0, 1.35, 0.006]} s={[1.6, 1.0, 0.012]} c="#f4f4f2" rough={0.3} />
       {[-0.85, 0.85].map((x) => (
         <group key={x}>
-          <Box p={[x, 0.9, 0]} s={[0.04, 1.8, 0.04]} c={METAL} rough={0.35} />
+          <Box p={[x, 0.9, 0]} s={[0.04, 1.8, 0.04]} c={METAL} rough={METAL_ROUGH} metal={METALNESS} />
           <Box p={[x, 0.025, 0]} s={[0.06, 0.04, 0.46]} c="#4a4f57" rough={0.45} />
         </group>
       ))}
@@ -689,7 +689,7 @@ function CoffeePoint({ p, ry = 0, shelf = true }: { p: V3; ry?: number; shelf?: 
       {/* Krujkalar */}
       {[0.05, 0.22, 0.39].map((x) => <mesh key={x} position={[x, 0.99, 0.08]} castShadow geometry={cyl(0.045, 0.04, 0.1, 12)} material={stdMat("#f2efe9", { roughness: 0.5 })} />)}
       {/* Devordagi tokcha — ichki devorda; iso kesimda (devor 1.2 m) havoda qolardi */}
-      {shelf && <Box p={[0, 1.75, -0.17]} s={[1.6, 0.04, 0.26]} c={OAK} rough={0.6} />}
+      {shelf && <Box p={[0, 1.75, -0.17]} s={[1.6, 0.04, 0.26]} c={OAK} rough={WOOD_ROUGH} />}
       {shelf && [-0.5, -0.3, 0.45].map((x, i) => <mesh key={x} position={[x, 1.85, -0.17]} geometry={cyl(0.06, 0.06, 0.16, 12)} material={stdMat(["#c8a47a", "#e8e4dc", "#5a7a8c"][i], { roughness: 0.5 })} />)}
     </group>
   );
@@ -736,9 +736,9 @@ function PhoneBooth({ p, ry = 0 }: { p: V3; ry?: number }) {
       {/* Ichki yorug'lik chizig'i (doimiy) */}
       <mesh position={[0, 2.19, 0]} scale={[0.6, 0.01, 0.1]} geometry={UNIT_BOX} material={stdMat("#fff8ec", { emissive: "#fff0d0", emissiveIntensity: 0.9 })} />
       {/* Ichkarida: tokcha-stol va stul */}
-      <Box p={[0, 0.95, -0.36]} s={[0.9, 0.04, 0.32]} c={OAK} rough={0.6} />
+      <Box p={[0, 0.95, -0.36]} s={[0.9, 0.04, 0.32]} c={OAK} rough={WOOD_ROUGH} />
       <mesh position={[0, 0.6, 0.05]} castShadow geometry={cyl(0.17, 0.17, 0.05, 14)} material={stdMat("#3a3f47", { roughness: 0.6 })} />
-      <mesh position={[0, 0.3, 0.05]} geometry={cyl(0.025, 0.025, 0.58, 8)} material={stdMat(METAL, { roughness: 0.35, metalness: 0.5 })} />
+      <mesh position={[0, 0.3, 0.05]} geometry={cyl(0.025, 0.025, 0.58, 8)} material={stdMat(METAL, { roughness: METAL_ROUGH, metalness: METALNESS })} />
       {/* Old tomoni — oynali eshik */}
       {[-0.53, 0.53].map((x) => <Box key={`f${x}`} p={[x, 1.1, 0.53]} s={[0.04, 2.2, 0.04]} c={DARK} rough={0.4} />)}
       <mesh position={[0, 1.12, 0.53]}>
@@ -783,7 +783,7 @@ function Fridge({ p, ry = 0 }: { p: V3; ry?: number }) {
       <Box p={[0, 0.95, 0]} s={[0.8, 1.9, 0.7]} r={0.03} c="#e4e6e8" rough={0.35} />
       <Box p={[0, 1.25, 0.352]} s={[0.78, 0.006, 0.004]} c="#9aa0a8" rough={0.5} />
       <Box p={[0, 0.95, 0.352]} s={[0.006, 1.86, 0.004]} c="#9aa0a8" rough={0.5} />
-      {[-0.06, 0.06].map((x) => <Box key={x} p={[x, 1.1, 0.37]} s={[0.025, 0.5, 0.03]} c={STEEL_C} rough={0.3} />)}
+      {[-0.06, 0.06].map((x) => <Box key={x} p={[x, 1.1, 0.37]} s={[0.025, 0.5, 0.03]} c={STEEL_C} rough={METAL_ROUGH} metal={METALNESS} />)}
     </group>
   );
 }
@@ -800,7 +800,7 @@ function KitchenAppliances({ p, ry = 0 }: { p: V3; ry?: number }) {
       <Box p={[0.4, top + 0.2, -0.12]} s={[0.3, 0.4, 0.34]} r={0.02} c="#1f2329" rough={0.35} />
       <Box p={[0.4, top + 0.03, 0.05]} s={[0.18, 0.02, 0.12]} c="#4a4f57" rough={0.4} />
       {/* Choynak */}
-      <mesh position={[-0.3, top + 0.1, -0.1]} castShadow geometry={cyl(0.08, 0.1, 0.2, 12)} material={stdMat(STEEL_C, { roughness: 0.3, metalness: 0.5 })} />
+      <mesh position={[-0.3, top + 0.1, -0.1]} castShadow geometry={cyl(0.08, 0.1, 0.2, 12)} material={stdMat(STEEL_C, { roughness: METAL_ROUGH, metalness: METALNESS })} />
     </group>
   );
 }
@@ -813,7 +813,7 @@ function KitchenIsland({ p, ry = 0 }: { p: V3; ry?: number }) {
       {[-0.7, 0, 0.7].map((x) => (
         <group key={x} position={[x, 0, 0.8]}>
           <mesh position={[0, 0.7, 0]} castShadow geometry={cyl(0.17, 0.17, 0.05, 14)} material={stdMat("#b87a52", { roughness: 0.6 })} />
-          <mesh position={[0, 0.35, 0]} geometry={cyl(0.025, 0.025, 0.68, 8)} material={stdMat(METAL, { roughness: 0.35, metalness: 0.5 })} />
+          <mesh position={[0, 0.35, 0]} geometry={cyl(0.025, 0.025, 0.68, 8)} material={stdMat(METAL, { roughness: METAL_ROUGH, metalness: METALNESS })} />
           <mesh position={[0, 0.015, 0]} geometry={cyl(0.19, 0.19, 0.03, 14)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
         </group>
       ))}
@@ -837,7 +837,7 @@ function Credenza({ p, ry = 0, part }: { p: V3; ry?: number; part?: Part }) {
       {part !== "wall" && <>
       <Box p={[0, 0.36, 0]} s={[1.6, 0.72, 0.45]} r={0.015} c="#3a3f47" rough={0.5} />
       {[-0.4, 0.4].map((x) => <Box key={x} p={[x, 0.38, 0.227]} s={[0.006, 0.62, 0.004]} c="#22262c" rough={0.6} />)}
-      <Box p={[0, 0.735, 0]} s={[1.62, 0.03, 0.47]} r={0.012} c={OAK} rough={0.6} />
+      <Box p={[0, 0.735, 0]} s={[1.62, 0.03, 0.47]} r={0.012} c={OAK} rough={WOOD_ROUGH} />
       </>}
       {/* Ekran: ochroq hoshiya — usiz o'chiq ekran devorda qora teshik/eshikdek ko'rinardi */}
       {part !== "floor" && <>
@@ -886,13 +886,13 @@ function Ups({ p, ry = 0 }: { p: V3; ry?: number }) {
 function Armchair({ p, ry = 0, c = "#7a5a44" }: { p: V3; ry?: number; c?: string }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.22, 0]} s={[0.8, 0.26, 0.75]} r={0.04} c={c} rough={0.85} />
-      <Box p={[0, 0.4, 0.05]} s={[0.58, 0.12, 0.6]} r={0.05} c={c} rough={0.75} />
+      <Box p={[0, 0.22, 0]} s={[0.8, 0.26, 0.75]} r={0.04} c={c} rough={FABRIC_ROUGH} />
+      <Box p={[0, 0.4, 0.05]} s={[0.58, 0.12, 0.6]} r={0.05} c={c} rough={FABRIC_ROUGH} />
       {/* suyanchiq orqaga biroz qiya (S9-4) */}
       <group position={[0, 0.34, -0.31]} rotation={[-0.12, 0, 0]}>
-        <Box p={[0, 0.28, 0]} s={[0.8, 0.56, 0.14]} r={0.05} c={c} rough={0.85} />
+        <Box p={[0, 0.28, 0]} s={[0.8, 0.56, 0.14]} r={0.05} c={c} rough={FABRIC_ROUGH} />
       </group>
-      {[-0.34, 0.34].map((x) => <Box key={x} p={[x, 0.46, 0]} s={[0.12, 0.22, 0.72]} r={0.04} c={c} rough={0.85} />)}
+      {[-0.34, 0.34].map((x) => <Box key={x} p={[x, 0.46, 0]} s={[0.12, 0.22, 0.72]} r={0.04} c={c} rough={FABRIC_ROUGH} />)}
       {[-0.32, 0.32].flatMap((x) => [-0.28, 0.28].map((z) => <Box key={`${x},${z}`} p={[x, 0.04, z]} s={[0.05, 0.08, 0.05]} c="#3a2e22" rough={0.6} />))}
     </group>
   );
@@ -900,7 +900,7 @@ function Armchair({ p, ry = 0, c = "#7a5a44" }: { p: V3; ry?: number; c?: string
 function SideTable({ p }: { p: V3 }) {
   return (
     <group position={p}>
-      <mesh position={[0, 0.5, 0]} castShadow geometry={cyl(0.26, 0.26, 0.04, 18)} material={stdMat(OAK, { roughness: 0.6 })} />
+      <mesh position={[0, 0.5, 0]} castShadow geometry={cyl(0.26, 0.26, 0.04, 18)} material={stdMat(OAK, { roughness: WOOD_ROUGH })} />
       <mesh position={[0, 0.25, 0]} geometry={cyl(0.03, 0.03, 0.48, 8)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
       <mesh position={[0, 0.015, 0]} geometry={cyl(0.18, 0.18, 0.03, 14)} material={stdMat("#4a4f57", { roughness: 0.45 })} />
     </group>
@@ -918,7 +918,7 @@ function TvConsole({ p, ry = 0 }: { p: V3; ry?: number }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
       <Box p={[0, 0.26, 0]} s={[1.6, 0.44, 0.42]} r={0.015} c="#3a3f47" rough={0.5} />
-      <Box p={[0, 0.49, 0]} s={[1.62, 0.03, 0.44]} r={0.012} c={OAK} rough={0.6} />
+      <Box p={[0, 0.49, 0]} s={[1.62, 0.03, 0.44]} r={0.012} c={OAK} rough={WOOD_ROUGH} />
       {[-0.4, 0.4].map((x) => <Box key={x} p={[x, 0.26, 0.212]} s={[0.006, 0.36, 0.004]} c="#22262c" rough={0.6} />)}
       {[-0.7, 0.7].map((x) => <Box key={`l${x}`} p={[x, 0.02, 0]} s={[0.05, 0.04, 0.38]} c="#22262c" rough={0.6} />)}
     </group>
