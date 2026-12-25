@@ -94,13 +94,13 @@ export default function SettingsPanel() {
 
           {/* Til */}
           <Section title={t("settings.language")} />
-          <div style={{ display: "flex", gap: 5, marginBottom: 4 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 5, marginBottom: 4 }}>
             {LANGS.map((l) => (
               <button
                 key={l.key}
                 onClick={() => setLang(l.key)}
                 style={{
-                  flex: 1, padding: "6px 4px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 600,
+                  padding: "6px 4px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 600,
                   border: `1px solid ${lang === l.key ? "rgba(94,155,255,0.6)" : "rgba(255,255,255,0.12)"}`,
                   background: lang === l.key ? "rgba(94,155,255,0.24)" : "transparent", color: "#e8ecf2",
                   display: "flex", flexDirection: "column", alignItems: "center", gap: 3,

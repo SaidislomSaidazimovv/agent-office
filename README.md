@@ -60,7 +60,7 @@ It **observes, never runs** Claude Code — no API key, no credentials, nothing 
 
 ### Comfortable everywhere
 
-- 🌍 **Eight languages** — English, Uzbek, Russian, Turkish, Japanese, Chinese, Korean and French.
+- 🌍 **Nine languages** — English, Uzbek, Russian, Turkish, Japanese, Chinese, Korean, French and Portuguese.
 - ⚙️ **Runs light** — **Auto** quality picks High, Medium or Saver from your frame rate; reduced motion, focus mode and a 📋 text mode for keyboard and screen-reader use.
 - 🔌 **Two detection paths, clearly labelled** — reliable **Claude Code Hooks** plus a **JSONL transcript** fallback; a badge shows which one this window is using, and with several VS Code windows each session reaches the window whose folder it belongs to.
 - 🌐 **Standalone browser viewer** — run `node dist/cli.js` from a source build to watch the same office in any browser at `http://localhost:3100`.

@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **Portuguese (Brazil).** The panel, notifications and VS Code commands are
+  now available in Portuguese.
 - **A soft glow at night.** On the High quality setting the neon sign, lamps
   and screens glow softly after dark. Medium and Low, and the daytime office,
   look exactly as before.
@@ -48,6 +50,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Hats and headphones fit.** Hair no longer pokes through caps and beanies, a
   beanie no longer covers the eyes, caps have their visor at the front, and
   headphones sit over an afro instead of disappearing in it.
+- **Every language can be picked in Settings.** The buttons no longer run off the
+  edge of the panel.
 - **Inside view: keys and clicks do one thing at a time.** The left and right
   arrows no longer switch to another agent's terminal while you walk, you no
   longer keep walking after leaving the window, typing in a search box no longer

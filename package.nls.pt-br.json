@@ -1,0 +1,16 @@
+{
+  "cmd.showPanel": "Agent Office: Mostrar painel",
+  "cmd.installHooks": "Agent Office: Instalar hooks do Claude",
+  "cmd.uninstallHooks": "Agent Office: Desinstalar hooks do Claude",
+  "cmd.showDiagnostics": "Agent Office: Mostrar diagnósticos",
+  "cfg.autoShowPanel": "Abrir o painel do Agent Office automaticamente quando o VS Code iniciar.",
+  "cfg.autoSpawnAgent": "Na inicialização, abrir um agente automaticamente se nenhum estiver em execução.",
+  "cfg.hooksEnabled": "Usar os hooks do Claude Code para uma detecção ao vivo mais rápida e confiável (pede confirmação antes de adicionar um hook ao ~/.claude/settings.json). Desativado, apenas o acompanhamento das transcrições (JSONL) é usado.",
+  "cfg.notifications": "Mostrar uma notificação do VS Code quando um agente pedir permissão (ou estiver esperando há mais de 3 minutos) com o painel oculto.",
+  "cfg.notifyOnErrors": "Mostrar também uma notificação a cada falha em uma chamada de ferramenta (desativado por padrão: essas falhas são frequentes e costumam ser corrigidas sozinhas; o escritório continua mostrando o agente em vermelho com o motivo).",
+  "cfg.statusBar": "Mostrar na barra de status a quantidade de agentes e quem precisa da sua atenção, mesmo com o painel do escritório fechado.",
+  "cmd.focusAgent": "Agent Office: Focar agente…",
+  "cmd.pinAgent": "Agent Office: Fixar agente na barra de status…",
+  "cmd.openDashboard": "Agent Office: Abrir análise",
+  "cmd.exportReport": "Agent Office: Exportar relatório da sessão…"
+}
