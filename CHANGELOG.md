@@ -56,6 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   arrows no longer switch to another agent's terminal while you walk, you no
   longer keep walking after leaving the window, typing in a search box no longer
   moves you, and clicking a panel no longer captures the mouse.
+- **Standalone CLI:** updated the bundled `ws` library, which fixes a way to run
+  the local server out of memory.
 - **Typing hands rest on the keyboard** instead of sinking into the desk.
 - **Furniture that stood backwards now faces the right way.** The reception
   desk shows its front to the office, the lounge sofa faces its coffee table,
