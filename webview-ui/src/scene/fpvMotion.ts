@@ -36,6 +36,15 @@ export function fovFor(aspect: number): number {
   return Math.min(72, (2 * Math.atan(1 / aspect) * 180) / Math.PI);
 }
 
+/** Kamera turgan joy: o'rni va qarash yo'nalishi (kvaternion x, y, z, w). */
+export interface Spot { x: number; z: number; q: [number, number, number, number] }
+
+/** Ichkariga kirish joyi: oxirgi turgan joy — agar hali bo'sh bo'lsa (o'sha yerga
+ *  mebel yoki yangi agent stoli tushgan bo'lishi mumkin), aks holda standart joy. */
+export function entrySpot(last: Spot | null, fallback: Spot, free: (x: number, z: number) => boolean): Spot {
+  return last && free(last.x, last.z) ? last : fallback;
+}
+
 interface KeyLike { code: string; target?: unknown; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
 
 /** Bosib turilgan yurish tugmalari. */

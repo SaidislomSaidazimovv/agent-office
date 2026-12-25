@@ -35,7 +35,7 @@ import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { type Activity, activityOf, holdActivity, POSE_HOLD_S, toolKind } from "../webview-ui/src/scene/activity.js";
-import { fovFor, glide, hudKey, RUN_SPEED, WALK_SPEED, WalkKeys } from "../webview-ui/src/scene/fpvMotion.js";
+import { entrySpot, fovFor, glide, hudKey, RUN_SPEED, WALK_SPEED, WalkKeys } from "../webview-ui/src/scene/fpvMotion.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { COMMAND_TYPING_S, helperSlot, sitPose } from "../webview-ui/src/scene/poses.js";
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
@@ -2298,6 +2298,13 @@ test("fpv (S9-7): ko'rish burchagi keng ekranda torayadi; sezgirlik chegarada va
   s.setLookSpeed(99); assert.equal(useSettings.getState().lookSpeed, 2);
   s.setLookSpeed(0); assert.equal(useSettings.getState().lookSpeed, 0.3);
   s.setLookSpeed(NaN); assert.equal(useSettings.getState().lookSpeed, 1);
+});
+
+test("fpv (S9-7): qayta kirganda oxirgi joydan; joy band bo'lsa — standart joydan", () => {
+  const last = { x: 3, z: 2, q: [0, 0, 0, 1] as [number, number, number, number] }, home = { ...last, x: FPV_START.x, z: FPV_START.z };
+  assert.equal(entrySpot(null, home, () => true), home, "birinchi kirish");
+  assert.equal(entrySpot(last, home, () => true), last);
+  assert.equal(entrySpot(last, home, (x) => x !== 3), home, "ustiga mebel tushgan");
 });
 
 test("activity (S9-6): poza faqat haqiqiy tool/statusdan; notanish tool — umumiy", () => {

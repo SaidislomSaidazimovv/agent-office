@@ -479,6 +479,11 @@ export default function Hud() {
       {/* ── Layout editor paneli ── */}
       {!textMode && editMode && cameraMode === "iso" && <LayoutEditor />}
 
+      {/* Ichkarida: ekran markazidagi nuqta — qayerga qarayotgani (va nima bosilishi) */}
+      {!textMode && cameraMode === "fpv" && (
+        <div aria-hidden style={{ position: "absolute", top: "50%", left: "50%", width: 5, height: 5, margin: "-2.5px 0 0 -2.5px", borderRadius: "50%", background: "rgba(255,255,255,0.85)", boxShadow: "0 0 0 1px rgba(0,0,0,0.45)", pointerEvents: "none" }} />
+      )}
+
       {/* Kamera maslahati (rejimga qarab) */}
       {!textMode && (
       <div data-tour="camera" style={{ position: "absolute", bottom: 16, left: "50%", transform: "translateX(-50%)", padding: "6px 14px", borderRadius: 10, background: "rgba(16,20,27,0.85)", color: "#c9d0da", fontSize: 12, whiteSpace: "nowrap", opacity: 0.9 }}>
