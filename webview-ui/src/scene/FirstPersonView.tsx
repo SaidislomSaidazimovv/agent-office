@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { useOffice } from "../store";
 import { slide } from "./collision";
+import { WalkKeys } from "./fpvMotion";
 import { FPV_BOUNDS, FPV_START } from "./officeLayout";
 
 // ── Ichki "yurib kuzatish" (birinchi shaxs) + QATTIQ to'qnashuv ──
@@ -18,16 +19,22 @@ const SPEED = 4.2;
 const RAD = 0.4;
 
 export default function FirstPersonView() {
-  const keys = useRef<Record<string, boolean>>({});
+  const keys = useRef(new WalkKeys());
   const setCameraMode = useOffice((s) => s.setCameraMode);
   useEffect(() => {
-    const down = (e: KeyboardEvent) => (keys.current[e.code] = true);
-    const up = (e: KeyboardEvent) => (keys.current[e.code] = false);
+    const k = keys.current;
+    const down = (e: KeyboardEvent) => k.down(e);
+    const up = (e: KeyboardEvent) => k.up(e);
+    const clear = () => k.clear();
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", clear);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", clear);
     };
   }, []);
 
@@ -51,7 +58,7 @@ export default function FirstPersonView() {
   const move = useRef(new THREE.Vector3());
 
   useFrame(({ camera }, delta) => {
-    const k = keys.current;
+    const { fwd, side } = keys.current.axes();
     const step = SPEED * Math.min(delta, 0.05);
     camera.getWorldDirection(dir.current);
     dir.current.y = 0;
@@ -59,10 +66,7 @@ export default function FirstPersonView() {
     right.current.crossVectors(dir.current, camera.up).normalize();
 
     move.current.set(0, 0, 0);
-    if (k["KeyW"] || k["ArrowUp"]) move.current.add(dir.current);
-    if (k["KeyS"] || k["ArrowDown"]) move.current.sub(dir.current);
-    if (k["KeyA"] || k["ArrowLeft"]) move.current.sub(right.current);
-    if (k["KeyD"] || k["ArrowRight"]) move.current.add(right.current);
+    move.current.addScaledVector(dir.current, fwd).addScaledVector(right.current, side);
 
     if (move.current.lengthSq() > 1e-6) {
       move.current.y = 0;
@@ -77,7 +81,9 @@ export default function FirstPersonView() {
   return (
     <>
       <PerspectiveCamera makeDefault fov={72} position={[FPV_START.x, EYE, FPV_START.z]} rotation={[-0.22, 0, 0]} near={0.1} far={200} />
-      <PointerLockControls />
+      {/* Faqat SAHNAGA bosilganda qulflanadi: usiz butun hujjatdagi bosish (sozlamalar,
+          qidiruv tugmasi) ham sichqonchani qulflab qo'yardi */}
+      <PointerLockControls selector="[data-scene] canvas" />
     </>
   );
 }

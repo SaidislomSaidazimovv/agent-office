@@ -1,0 +1,47 @@
+import type { CameraMode } from "../store";
+
+// ── Birinchi shaxs: klaviatura va harakat mantig'i (S9-7) ────
+// Sof modul (React/three yo'q) — test qilinadi.
+
+/** Foydalanuvchi matn kirityaptimi (qidiruv, nom, budjet...). */
+export function isTyping(target: unknown): boolean {
+  const el = target as { tagName?: string; isContentEditable?: boolean } | null;
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || !!el.isContentEditable);
+}
+
+/** HUD klaviaturasi: ←/→ agent tanlaydi (va uning terminaliga o'tadi) — FAQAT iso'da.
+ *  FPV'da shu tugmalar yurish uchun: ilgari yon qadam terminalni almashtirib yuborardi. */
+export function hudKey(key: string, o: { typing: boolean; mode: CameraMode; selected: boolean }): "deselect" | "prev" | "next" | null {
+  if (o.typing) return null;
+  if (key === "Escape") return o.selected ? "deselect" : null;
+  if (o.mode === "fpv") return null;
+  return key === "ArrowLeft" ? "prev" : key === "ArrowRight" ? "next" : null;
+}
+
+interface KeyLike { code: string; target?: unknown; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
+
+/** Bosib turilgan yurish tugmalari. */
+export class WalkKeys {
+  private held = new Set<string>();
+  down(e: KeyLike): void {
+    if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    this.held.add(e.code);
+  }
+  up(e: KeyLike): void {
+    this.held.delete(e.code);
+  }
+  /** Oyna fokusni yo'qotdi — "keyup" kelmaydi, kamera o'zi yurib ketmasin. */
+  clear(): void {
+    this.held.clear();
+  }
+  private on(...codes: string[]): number {
+    return codes.some((c) => this.held.has(c)) ? 1 : 0;
+  }
+  /** Oldinga (+) / orqaga (−) va o'ngga (+) / chapga (−). */
+  axes(): { fwd: number; side: number } {
+    return {
+      fwd: this.on("KeyW", "ArrowUp") - this.on("KeyS", "ArrowDown"),
+      side: this.on("KeyD", "ArrowRight") - this.on("KeyA", "ArrowLeft"),
+    };
+  }
+}

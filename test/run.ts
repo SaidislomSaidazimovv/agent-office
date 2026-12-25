@@ -35,6 +35,7 @@ import * as THREE from "three";
 import { batchStatic, unbatch } from "../webview-ui/src/scene/batching.js";
 import { buildPoolGeometry } from "../webview-ui/src/scene/lightPools.js";
 import { type Activity, activityOf, holdActivity, POSE_HOLD_S, toolKind } from "../webview-ui/src/scene/activity.js";
+import { hudKey, WalkKeys } from "../webview-ui/src/scene/fpvMotion.js";
 import { buildShadeGeometry } from "../webview-ui/src/scene/contactShade.js";
 import { COMMAND_TYPING_S, helperSlot, sitPose } from "../webview-ui/src/scene/poses.js";
 import { leafCluster, plantLeavesInner, plantLeavesOuter, plantPot, POT_PROFILE } from "../webview-ui/src/scene/plantGeometry.js";
@@ -2248,6 +2249,31 @@ test("yorliq tartiblash: ustma-ust tushganda yaqini qoladi; ustuvor doim; tegmay
   // Barqaror tartib: bir xil kirish — bir xil natija
   const inp = [box(10, 50, 50, 3), box(11, 60, 52, 3), box(12, 300, 50, 1)];
   assert.deepEqual([...declutterLabels(inp)], [...declutterLabels([...inp].reverse())]);
+});
+
+test("fpv (S9-7): strelka FPV'da agent tanlamaydi; fokus yo'qolsa to'xtaydi; matn yozganda yurmaydi", () => {
+  const iso = { typing: false, mode: "iso", selected: true } as const;
+  assert.equal(hudKey("ArrowLeft", iso), "prev");
+  assert.equal(hudKey("ArrowRight", iso), "next");
+  for (const k of ["ArrowLeft", "ArrowRight"]) assert.equal(hudKey(k, { ...iso, mode: "fpv" }), null, `FPV ${k}: terminal almashmaydi`);
+  assert.equal(hudKey("Escape", { ...iso, mode: "fpv" }), "deselect");
+  assert.equal(hudKey("Escape", { ...iso, selected: false }), null);
+  assert.equal(hudKey("ArrowLeft", { ...iso, typing: true }), null);
+
+  const k = new WalkKeys();
+  k.down({ code: "KeyW" }); k.down({ code: "ArrowRight" });
+  assert.deepEqual(k.axes(), { fwd: 1, side: 1 });
+  k.down({ code: "KeyS" });
+  assert.equal(k.axes().fwd, 0, "qarama-qarshi tugmalar bir-birini yo'q qiladi");
+  k.clear();
+  assert.deepEqual(k.axes(), { fwd: 0, side: 0 }, "blur → to'xtaydi (keyup kelmagan bo'lsa ham)");
+  for (const target of [{ tagName: "INPUT" }, { tagName: "TEXTAREA" }, { tagName: "DIV", isContentEditable: true }]) k.down({ code: "KeyW", target });
+  k.down({ code: "KeyS", ctrlKey: true });
+  assert.deepEqual(k.axes(), { fwd: 0, side: 0 }, "matn va Ctrl+S yurgizmaydi");
+  // Sahnada W bosib, qo'yib yuborish matn maydonida bo'lsa ham to'xtaydi
+  k.down({ code: "KeyW", target: { tagName: "DIV" } });
+  k.up({ code: "KeyW", target: { tagName: "INPUT" } });
+  assert.equal(k.axes().fwd, 0);
 });
 
 test("activity (S9-6): poza faqat haqiqiy tool/statusdan; notanish tool — umumiy", () => {
