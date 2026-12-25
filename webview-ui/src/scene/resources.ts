@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 // ── Ulashilgan geometriya + material keshi ───────────────────
 // Muammo (M0 baseline): har <boxGeometry>/<meshStandardMaterial> YANGI obyekt
@@ -29,11 +30,35 @@ export function contactShadowMat(): THREE.MeshBasicMaterial {
   return _shadowMat;
 }
 
+// ── Material sinflari (S9-4) — yorug'likni har xil qaytaradi ──
+// Ilgari mato 0.6–0.85, yog'och 0.6, metall uch xil edi: hammasi bir xil plastik
+// ko'rinardi. Bitta sinf = bitta qiymat — StaticBatch'da ham kamroq guruh.
+/** Mato (divan, kreslo, stul) — deyarli mat. */
+export const FABRIC_ROUGH = 0.95;
+/** Laklangan yog'och — yumshoq yaltiroq. */
+export const WOOD_ROUGH = 0.5;
+/** Po'lat. Metalness o'rtacha: kuchli bo'lsa kuchsiz atrof-muhit xaritasida qorayadi. */
+export const METAL_ROUGH = 0.35;
+export const METALNESS = 0.5;
+
 const stdCache = new Map<string, THREE.MeshStandardMaterial>();
 const basicCache = new Map<string, THREE.MeshBasicMaterial>();
 const cylCache = new Map<string, THREE.CylinderGeometry>();
 const coneCache = new Map<string, THREE.ConeGeometry>();
 const sphereCache = new Map<string, THREE.SphereGeometry>();
+const rboxCache = new Map<string, THREE.BufferGeometry>();
+
+/** Qirralari yumaloq quti (S9-4). O'lcham geometriyaning o'zida — UNIT_BOX'ni
+ *  scale bilan cho'zish radiusni ham cho'zardi. Bitta segment: qirrada bitta
+ *  qiya qator, normallar silliq (0°→45°) — kichik radiusda yumaloq ko'rinadi,
+ *  108 uchburchak (oddiy kub 12). Material o'zgarmaydi → StaticBatch'da xuddi
+ *  shu mesh'ga qo'shiladi, draw call qo'shilmaydi. */
+export function rbox(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
+  const key = `${w}|${h}|${d}|${r}`;
+  let g = rboxCache.get(key);
+  if (!g) { g = new RoundedBoxGeometry(w, h, d, 1, r); rboxCache.set(key, g); }
+  return g;
+}
 
 export interface StdOpts {
   roughness?: number;

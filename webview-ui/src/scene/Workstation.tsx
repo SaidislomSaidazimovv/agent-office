@@ -4,7 +4,7 @@ import type { AgentView } from "../store";
 import { useOffice } from "../store";
 import { clutterLevel } from "./clutter";
 import { useDaylight } from "./daylight";
-import { basicMat, cone, cyl, sphere, stdMat, UNIT_BOX } from "./resources";
+import { basicMat, cone, cyl, FABRIC_ROUGH, METAL_ROUGH, METALNESS, rbox, sphere, stdMat, UNIT_BOX } from "./resources";
 import { roleKeyFor, seatFor, STATUS_COLOR } from "./roles";
 
 // ── Ish joyi — MEBEL (personaj AgentAvatar'da, alohida) ──────
@@ -15,7 +15,9 @@ import { roleKeyFor, seatFor, STATUS_COLOR } from "./roles";
 
 const DESK_TOP = 0.72;
 type V3 = [number, number, number];
-function B({ p, s, m, cast = true }: { p?: V3; s: V3; m: THREE.Material; cast?: boolean }) {
+// `r` (S9-4) — qirralari yumaloq (stol usti, tumba).
+function B({ p, s, m, cast = true, r }: { p?: V3; s: V3; m: THREE.Material; cast?: boolean; r?: number }) {
+  if (r) return <mesh position={p} geometry={rbox(s[0], s[1], s[2], r)} material={m} castShadow={cast} />;
   return <mesh position={p} scale={s} geometry={UNIT_BOX} material={m} castShadow={cast} />;
 }
 // Statik (holatga bog'liq bo'lmagan) materiallar — bir marta keshlanadi.
@@ -33,9 +35,9 @@ const MUG_M = stdMat("#ffffff", { roughness: 0.4 });
 const PAPER_M = stdMat("#f7f5ef", { roughness: 0.9 });
 const MUG2_M = stdMat("#c96a4e", { roughness: 0.5 });
 const NOTE_M = stdMat("#ffd60a", { roughness: 0.85 });
-const CHAIR_M = stdMat("#2c313a", { roughness: 0.6 });
+const CHAIR_M = stdMat("#2c313a", { roughness: FABRIC_ROUGH });
 const ARM_M = stdMat("#1c2027");
-const POST_M = stdMat("#8b929c", { roughness: 0.35, metalness: 0.5 });
+const POST_M = stdMat("#8b929c", { roughness: METAL_ROUGH, metalness: METALNESS });
 const STAR_M = stdMat("#3a3f47", { roughness: 0.45, metalness: 0.25 });
 const PED_M = stdMat("#d9d6cf", { roughness: 0.5 }); // tortmali shkafcha (S8-5)
 const LAMP_M = stdMat("#2a2e35", { roughness: 0.4 }); // stol chirog'i qalpog'i
@@ -176,7 +178,7 @@ function Workstation({ seatIndex, agent }: { seatIndex: number; agent?: AgentVie
       onClick={(e) => { e.stopPropagation(); select(agent ? agent.id : null); }}
     >
       {/* Stol usti — oq + qora aksent qirra */}
-      <B p={[0, DESK_TOP, 0]} s={[1.5, 0.06, 0.8]} m={DESK_TOP_M} />
+      <B p={[0, DESK_TOP, 0]} s={[1.5, 0.06, 0.8]} m={DESK_TOP_M} r={0.015} />
       <B p={[0, DESK_TOP - 0.045, 0]} s={[1.52, 0.03, 0.82]} m={DESK_EDGE_M} cast={false} />
       {/* nozik chrome A-oyoqlar */}
       {[-0.64, 0.64].map((x) => <B key={x} p={[x, DESK_TOP / 2 - 0.03, 0]} s={[0.05, DESK_TOP - 0.06, 0.68]} m={LEG_M} />)}
@@ -204,7 +206,7 @@ function Workstation({ seatIndex, agent }: { seatIndex: number; agent?: AgentVie
       </group>
 
       {/* Tortmali shkafcha — stol ostida, o'ng oyoq yonida (odam tizzasiga tegmaydi) */}
-      <B p={[0.42, 0.3, -0.08]} s={[0.36, 0.56, 0.5]} m={PED_M} />
+      <B p={[0.42, 0.3, -0.08]} s={[0.36, 0.56, 0.5]} m={PED_M} r={0.015} />
       <B p={[0.42, 0.2, 0.172]} s={[0.32, 0.008, 0.004]} m={DESK_EDGE_M} cast={false} />
       <B p={[0.42, 0.38, 0.172]} s={[0.32, 0.008, 0.004]} m={DESK_EDGE_M} cast={false} />
 
@@ -243,10 +245,16 @@ function Workstation({ seatIndex, agent }: { seatIndex: number; agent?: AgentVie
 
       {/* Zamonaviy ergonomik kursi (5-yulduzli baza) */}
       <group position={[0, 0, 0.62]}>
-        <B p={[0, 0.46, 0]} s={[0.48, 0.07, 0.48]} m={CHAIR_M} />
-        <B p={[0, 0.74, 0.22]} s={[0.46, 0.5, 0.06]} m={CHAIR_M} />
-        {/* qo'l tayanchlar */}
-        {[-0.26, 0.26].map((x) => <B key={x} p={[x, 0.56, 0.05]} s={[0.05, 0.04, 0.3]} m={ARM_M} cast={false} />)}
+        {/* yostiqli o'rindiq (S9-4: yumaloq) */}
+        <B p={[0, 0.465, 0]} s={[0.48, 0.08, 0.48]} m={CHAIR_M} r={0.035} />
+        {/* suyanchiq — orqaga biroz qiya, o'rindiqqa tirgak bilan ulangan */}
+        <group position={[0, 0.5, 0.22]} rotation={[0.12, 0, 0]}>
+          <B p={[0, 0.27, 0]} s={[0.46, 0.48, 0.06]} m={CHAIR_M} r={0.03} />
+        </group>
+        <B p={[0, 0.5, 0.25]} s={[0.07, 0.12, 0.03]} m={POST_M} cast={false} />
+        {/* qo'l tayanchlar — ustunda (ilgari havoda turardi) */}
+        {[-0.26, 0.26].map((x) => <B key={x} p={[x, 0.56, 0.05]} s={[0.05, 0.035, 0.3]} m={ARM_M} cast={false} />)}
+        {[-0.26, 0.26].map((x) => <B key={`p${x}`} p={[x, 0.48, 0.1]} s={[0.025, 0.14, 0.03]} m={ARM_M} cast={false} />)}
         <mesh position={[0, 0.22, 0]} geometry={cyl(0.04, 0.05, 0.44, 10)} material={POST_M} />
         {[0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return <B key={i} p={[Math.cos(a) * 0.22, 0.04, Math.sin(a) * 0.22]} s={[0.22, 0.04, 0.05]} m={STAR_M} />; })}
       </group>

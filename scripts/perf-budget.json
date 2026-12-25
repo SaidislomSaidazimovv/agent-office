@@ -20,36 +20,36 @@
   },
   "baseline": {
     "empty_day": {
-      "callsSteady": 135,
-      "callsMax": 135,
-      "meshes": 2221,
-      "materials": 679
+      "callsSteady": 113,
+      "callsMax": 113,
+      "meshes": 2282,
+      "materials": 554
     },
     "agents8_day": {
-      "callsSteady": 193,
-      "callsMax": 193,
-      "meshes": 2294,
-      "materials": 710
+      "callsSteady": 171,
+      "callsMax": 171,
+      "meshes": 2355,
+      "materials": 585
     },
     "agents8_night": {
-      "callsSteady": 198,
-      "callsMax": 198,
-      "meshes": 2297,
-      "materials": 712
+      "callsSteady": 180,
+      "callsMax": 180,
+      "meshes": 2358,
+      "materials": 587
     },
     "agents24_day": {
-      "callsSteady": 304,
-      "callsMax": 304,
-      "meshes": 2434,
-      "materials": 724
+      "callsSteady": 282,
+      "callsMax": 325,
+      "meshes": 2495,
+      "materials": 599
     },
     "agents8_fpv": {
-      "callsSteady": 86,
-      "callsMax": 86,
-      "meshes": 2413,
-      "materials": 752
+      "callsSteady": 91,
+      "callsMax": 91,
+      "meshes": 2484,
+      "materials": 627
     }
   },
-  "baselineMeasuredAt": "2026-12-23",
+  "baselineMeasuredAt": "2026-12-25",
   "toleranceNote": "8%: first-person steady draw calls vary ~4% between runs (wandering agents enter/leave the view), measured 612-637."
 }
