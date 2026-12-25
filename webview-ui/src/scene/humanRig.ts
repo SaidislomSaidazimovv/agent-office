@@ -72,6 +72,48 @@ const MOUTH = "#8a3d3a";
 const PUPIL = "#1c1c24";
 const WHITE = "#f4f1ec";
 
+// ── Bosh kiyimi (S9-5) ──
+// Kepka va shapka bitta tayanch tekislikda: old cheti yuqori (qosh va ko'z ochiq),
+// orqasi past. Soch shu tekislikdan yuqorida bosh kiyimi ICHIDA bo'lishi shart —
+// hairParts() shapka ostida boshqa shakl beradi (test har juftlikni tekshiradi).
+export const HAT_R = 0.14;
+export const HAT_TILT = 0.3;
+export const HAT_POS: [number, number, number] = [0, 0.036, 0.006];
+export const wearsHat = (s: CharSkin) => s.accessory === "cap" || s.accessory === "beanie";
+
+/** Bosh kiyimi bo'lagi — koordinatalar bosh kiyimi tekisligida (y=0 — cheti). */
+function hatPart(g: THREE.BufferGeometry, color: string, off: [number, number, number], scale: [number, number, number] = [1, 1, 1], rotX = 0): Part {
+  const local = g.clone().applyMatrix4(new THREE.Matrix4().compose(
+    new THREE.Vector3(...off), new THREE.Quaternion().setFromEuler(new THREE.Euler(rotX, 0, 0)), new THREE.Vector3(...scale),
+  ));
+  return part(local, color, "head", HAT_POS, [1, 1, 1], [HAT_TILT, 0, 0]);
+}
+
+/** Bosh kiyimi ostidagi soch: faqat chetidan pastda ko'rinadigan qismi hajmli. */
+function hairUnderHat(s: CharSkin): Part[] {
+  const h = s.hair;
+  const out: Part[] = [part(new THREE.SphereGeometry(0.126, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), h, "head", [0, 0.01, 0.004], [0.96, 0.98, 0.98], [0.7, 0, 0])];
+  switch (s.hairStyle) {
+    case "long":
+      out.push(part(capsule(0.1, 0.13), h, "head", [0, -0.115, 0.066], [1.02, 1, 0.55]));
+      break;
+    case "afro":
+      out.push(part(ball(0.15, 14, 10), h, "head", [0, -0.058, 0.05], [0.92, 0.56, 0.78]));
+      break;
+    case "curly":
+      for (const [x, y, z] of [[-0.1, -0.03, 0.045], [0.1, -0.03, 0.045], [-0.06, -0.05, 0.095], [0.06, -0.05, 0.095], [0, -0.05, 0.11]]) {
+        out.push(part(ball(0.036, 8, 6), h, "head", [x, y, z]));
+      }
+      break;
+    case "medium":
+      for (const x of [-0.105, 0.105]) out.push(part(capsule(0.032, 0.06), h, "head", [x, -0.045, 0.025]));
+      break;
+    default: // short, spiky — tikanlar bosh kiyimi ostida yotadi
+      break;
+  }
+  return out;
+}
+
 function hairParts(s: CharSkin): Part[] {
   const h = s.hair;
   // Bosh qopqog'i: yuqori yarim sfera, orqaga qiyalatilgan — old cheti peshana
@@ -85,7 +127,10 @@ function hairParts(s: CharSkin): Part[] {
     case "afro":
       // Hajmli soch boshning ORQA-yuqorisida: old cheti peshana ustida to'xtaydi
       // (markaz yuzga yaqin bo'lsa, shar yuzni butunlay yopib qo'yardi).
-      out.push(part(ball(0.15, 14, 10), h, "head", [0, 0.075, 0.07], [1.12, 1, 1]));
+      // Quloqchin ostida biroz bosilgan — tasma soch ustidan o'tadi.
+      out.push(s.accessory === "headphones"
+        ? part(ball(0.15, 14, 10), h, "head", [0, 0.055, 0.045], [1.05, 0.8, 0.95])
+        : part(ball(0.15, 14, 10), h, "head", [0, 0.075, 0.07], [1.12, 1, 1]));
       break;
     case "curly":
       for (const [x, z] of [[-0.07, -0.02], [0.07, -0.02], [0, 0.05], [-0.05, 0.07], [0.05, 0.07], [0, -0.06]]) {
@@ -116,21 +161,28 @@ function accessoryParts(s: CharSkin): Part[] {
         part(box(0.03, 0.005, 0.005), "#22262c", "eyes", [0, 0.005, -0.114]),
       ];
     }
-    case "headphones":
+    case "headphones": {
+      // Tasma soch hajmiga mos baland (aks holda soch ichida yo'qoladi)
+      const afro = s.hairStyle === "afro";
+      const band = afro ? 1.42 : s.hairStyle === "curly" ? 1.18 : 1.05;
+      const cup = afro ? 0.142 : 0.125; // afroda soch ustida turadi
       return [
-        part(new THREE.TorusGeometry(0.13, 0.012, 6, 18, Math.PI), "#2a2e35", "head", [0, 0.01, 0]),
-        part(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), "#3a3f47", "head", [-0.125, -0.005, 0], [1, 1, 1], [0, 0, Math.PI / 2]),
-        part(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), "#3a3f47", "head", [0.125, -0.005, 0], [1, 1, 1], [0, 0, Math.PI / 2]),
+        part(new THREE.TorusGeometry(0.13, 0.012, 6, 18, Math.PI), "#2a2e35", "head", [0, 0.005, 0], [afro ? 1.15 : 1, band, 1]),
+        part(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), "#3a3f47", "head", [-cup, -0.005, 0], [1, 1, 1], [0, 0, Math.PI / 2]),
+        part(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), "#3a3f47", "head", [cup, -0.005, 0], [1, 1, 1], [0, 0, Math.PI / 2]),
       ];
+    }
     case "cap":
       return [
-        part(new THREE.SphereGeometry(0.13, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), "#c0392b", "head", [0, 0.03, 0]),
-        part(new THREE.CylinderGeometry(0.09, 0.09, 0.012, 14, 1, false, -Math.PI / 2, Math.PI), "#c0392b", "head", [0, 0.035, -0.11], [1, 1, 0.9]),
+        hatPart(new THREE.SphereGeometry(HAT_R, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), "#c0392b", [0, 0, 0]),
+        // Soyabon — yuz tomonda (−z), uchi biroz pastga egilgan
+        hatPart(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 14, 1, false, Math.PI / 2, Math.PI), shade("#c0392b", -0.18), [0, 0.004, -0.075], [1.08, 1, 1.2], -0.14),
+        hatPart(ball(0.012, 8, 4), shade("#c0392b", -0.18), [0, HAT_R, 0], [1, 0.6, 1]),
       ];
     case "beanie":
       return [
-        part(new THREE.SphereGeometry(0.135, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), "#3d5a80", "head", [0, 0.025, 0.005], [1, 1.15, 1]),
-        part(new THREE.TorusGeometry(0.128, 0.018, 6, 18), "#2f4a6a", "head", [0, 0.03, 0.005], [1, 1, 1], [Math.PI / 2, 0, 0]),
+        hatPart(new THREE.SphereGeometry(HAT_R, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), "#3d5a80", [0, 0, 0], [1, 1.1, 1]),
+        hatPart(new THREE.TorusGeometry(HAT_R - 0.006, 0.017, 6, 20), "#2f4a6a", [0, 0.012, 0], [1, 1, 1], Math.PI / 2),
       ];
     default:
       return [];
@@ -170,7 +222,8 @@ export function buildHumanGeometry(s: CharSkin, lod: "high" | "low" = "high"): T
   arms("R");
   // Bosh
   parts.push(part(ball(0.115, 16, 12), s.skin, "head", [0, 0, 0], [0.95, 1.08, 1]));
-  parts.push(...hairParts(s));
+  // LOD low aksessuarsiz chiziladi — soch ham bosh kiyimisiz shaklda
+  parts.push(...(lod === "high" && wearsHat(s) ? hairUnderHat(s) : hairParts(lod === "high" ? s : { ...s, accessory: null })));
   if (lod === "high") {
     for (const x of [-0.042, 0.042]) {
       parts.push(part(ball(0.021, 8, 6), WHITE, "eyes", [x, 0, -0.098], [1, 1, 0.55]));

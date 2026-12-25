@@ -42,7 +42,7 @@ import { translate } from "../webview-ui/src/i18n.js";
 import { baseboardBoxes, isoSignPlacements, SIGN, signPlacements, thresholdBoxes } from "../webview-ui/src/scene/architecture.js";
 import { resolvePlacements, staticObstacles } from "../webview-ui/src/scene/layoutMigrate.js";
 import { declutterLabels, LABEL_DIST, LABEL_ZOOM, labelVisible, needsAttention } from "../webview-ui/src/scene/labelVisibility.js";
-import { bindPosition, BONES, buildBones, buildHumanGeometry, humanGeometry } from "../webview-ui/src/scene/humanRig.js";
+import { bindPosition, BONES, buildBones, buildHumanGeometry, HAT_POS, HAT_R, HAT_TILT, humanGeometry } from "../webview-ui/src/scene/humanRig.js";
 import { ROLE_PRESETS } from "../webview-ui/src/scene/roles.js";
 import { buildingCorners, clampTargetDelta, fitIsoView, groundStep, ISO_OFFSET, PAN_LIMIT, projectIso, TARGET_Y, VIEW_INSETS } from "../webview-ui/src/scene/cameraFit.js";
 import { EDGES, NODES, nearestNode, pathBetween } from "../webview-ui/src/scene/nav.js";
@@ -2296,6 +2296,37 @@ test("humanRig: soch yuzni yopmaydi (ko'z oldida soch yo'q; qoshlar — ko'zdan 
     }
     assert.equal(blocking, 0, `${key} (${preset.hairStyle}): yuz oldida ${blocking} soch nuqtasi`);
   }
+});
+
+test("humanRig (S9-5): bosh kiyimi — soch teshib chiqmaydi, ko'z va qosh ochiq, soyabon oldinda", () => {
+  const styles = ["short", "long", "afro", "curly", "medium", "spiky"] as const;
+  const eye = bindPosition("eyes");
+  const toHat = new THREE.Matrix4().compose(
+    bindPosition("head").add(new THREE.Vector3(...HAT_POS)), new THREE.Quaternion().setFromEuler(new THREE.Euler(HAT_TILT, 0, 0)), new THREE.Vector3(1, 1, 1),
+  ).invert();
+  const HAIR = "#12fe34"; // boshqa hech narsada yo'q rang
+  const hair = new THREE.Color(HAIR), v = new THREE.Vector3();
+  for (const hairStyle of styles) {
+    for (const accessory of ["cap", "beanie"] as const) {
+      const g = buildHumanGeometry({ ...ROLE_PRESETS.qa, hair: HAIR, hairStyle, accessory }, "high");
+      const pos = g.getAttribute("position"), col = g.getAttribute("color");
+      let front = 0;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const isHair = Math.abs(col.getX(i) - hair.r) < 1e-4 && Math.abs(col.getY(i) - hair.g) < 1e-4;
+        // Qosh ustidagi hech narsa ko'z chizig'iga tushmaydi (qosh y ≈ +0.052)
+        if (!isHair && v.z < -0.125 && v.y > eye.y + 0.01) assert.ok(v.y > eye.y + 0.03, `${hairStyle}/${accessory}: ko'z oldi ochiq (y=${(v.y - eye.y).toFixed(3)})`);
+        if (v.z < -0.17 && v.y > 1.5) front++;
+        if (!isHair || Math.abs(v.y - eye.y - 0.052) < 0.014 && v.z < -0.09) continue; // qosh ham soch rangida
+        v.applyMatrix4(toHat);
+        if (v.y > 0.005) assert.ok(v.length() < HAT_R, `${hairStyle}/${accessory}: soch bosh kiyimidan tashqarida (${v.length().toFixed(3)})`);
+      }
+      assert.equal(front > 0, accessory === "cap", `${hairStyle}/${accessory}: soyabon yuz tomonda`);
+    }
+  }
+  // LOD low aksessuarsiz: kepkali agentning yordamchisi ham to'liq sochli
+  const s = { ...ROLE_PRESETS.backend, accessory: "cap" as const };
+  assert.equal(buildHumanGeometry(s, "low").getAttribute("position").count, buildHumanGeometry({ ...s, accessory: null }, "low").getAttribute("position").count);
 });
 
 test("humanGeometry: bir xil ko'rinish — bitta umumiy geometriya; LOD low yengilroq", () => {
